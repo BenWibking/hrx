@@ -177,6 +177,9 @@ class Cns {
     }
     for (hrx_buffer_t buffer : buffers_) hrx_buffer_release(buffer);
     for (hrx_stream_t stream : streams_) hrx_stream_release(stream);
+    for (auto& [stream, direct] : direct_) {
+      if (direct.semaphore) hrx_semaphore_release(direct.semaphore);
+    }
     if (ak_executable_) hrx_executable_release(ak_executable_);
     hrx_executable_release(executable_);
     hrx_device_group_release(group_);
@@ -303,10 +306,36 @@ class Cns {
     }
   }
 
+  // Reads the code object at |path| and loads it for the device's exact
+  // amdgpu target.
+  hrx_executable_t load_executable(const char* path) {
+    FILE* file = std::fopen(path, "rb");
+    if (!file) {
+      std::fprintf(stderr, "cns_loom: cannot read %s\n", path);
+      std::exit(1);
+    }
+    std::vector<uint8_t> data;
+    uint8_t chunk[1 << 16];
+    for (size_t n; (n = std::fread(chunk, 1, sizeof(chunk), file)) > 0;) {
+      data.insert(data.end(), chunk, chunk + n);
+    }
+    std::fclose(file);
+    hrx_queue_t queue = hrx_device_get_queue(device_, family_, 0);
+    hrx_executable_target_info_t target{};
+    check(hrx_queue_select_executable_target(queue, {"amdgpu", 6},
+                                             HRX_EXECUTABLE_TARGET_KIND_FLAG_EXACT,
+                                             &target),
+          "hrx_queue_select_executable_target");
+    hrx_executable_load_options_t load_options{};
+    hrx_executable_t executable = nullptr;
+    check(hrx_executable_load_data(queue, target.target, {data.data(), data.size()},
+                                   &load_options, &executable),
+          path);
+    return executable;
+  }
+
   void load_kernels() {
-    check(hrx_executable_load_file(device_, options_.hsaco, "amdgpu", "gfx90a",
-                                   &executable_),
-          "hrx_executable_load_file");
+    executable_ = load_executable(options_.hsaco);
     for (Kernel* kernel :
          {&init_, &temp_, &fill_, &ctoprim_, &slope_[0], &slope_[1],
           &slope_[2], &riemann_[0], &riemann_[1], &riemann_[2], &dudt_,
@@ -321,16 +350,17 @@ class Cns {
       check(hrx_executable_lookup_export_by_name(executable_, kernel->name,
                                                  &kernel->ordinal),
             kernel->name);
-      hrx_executable_export_info_t info{};
+      const hrx_executable_export_info_t* info = nullptr;
       check(hrx_executable_export_info(executable_, kernel->ordinal, &info),
             "hrx_executable_export_info");
-      kernel->constant_bytes = info.constant_byte_length;
-      kernel->bindings = info.binding_count;
+      kernel->constant_bytes = info->constant_byte_length;
+      kernel->bindings = info->binding_count;
     }
   }
 
   hrx_buffer_t allocate_buffer(size_t elements) {
     hrx_buffer_t buffer = nullptr;
+    join(streams_[0]);
     check(hrx_buffer_allocate(streams_[0], elements * sizeof(double),
                               HRX_MEMORY_TYPE_DEVICE_LOCAL,
                               HRX_BUFFER_USAGE_DEFAULT, &buffer),
@@ -400,31 +430,21 @@ class Cns {
         {(elements + 255) / 256, 1, 1}, {256, 1, 1}, 0};
     if (options_.immediate) {
       // As AMReX LOOM's dispatch_immediate: flush recorded work, then one
-      // hrx_queue_dispatch chained on the stream's timeline, no barriers.
-      check(hrx_stream_flush(stream), "hrx_stream_flush");
-      hrx_timeline_point_t after{};
-      check(hrx_stream_get_timeline_position(stream, &after),
-            "hrx_stream_get_timeline_position");
-      hrx_semaphore_t timeline = nullptr;
-      check(hrx_stream_get_semaphore(stream, &timeline), "hrx_stream_get_semaphore");
-      uint64_t done = 0;
-      check(hrx_stream_advance_timeline(stream, &done), "hrx_stream_advance_timeline");
-      hrx_semaphore_t wait_semaphore = after.semaphore;
-      uint64_t wait_value = after.value;
-      const hrx_semaphore_list_t waits{&wait_semaphore, &wait_value,
-                                       after.value ? 1u : 0u};
-      const hrx_semaphore_list_t signals{&timeline, &done, 1};
-      static const hrx_barrier_list_t no_barriers{0, nullptr};
-      static const hrx_queue_barriers_t barriers{&no_barriers, &no_barriers};
-      unreleased_[stream] = true;
-      check(hrx_queue_dispatch(hrx_stream_get_queue(stream), &waits, &signals,
-                               executable_, kernel.ordinal, &config,
-                               constants.data(), constants.size(),
-                               bindings.begin(), bindings.size(), &barriers,
-                               HRX_DISPATCH_FLAG_NONE),
-            kernel.name);
+      // hrx_queue_dispatch chained on the stream's direct timeline, no
+      // barriers.
+      submit_direct(stream, [&](const hrx_semaphore_list_t* waits,
+                                const hrx_semaphore_list_t* signals,
+                                const hrx_queue_barriers_t* barriers) {
+        check(hrx_queue_dispatch(hrx_stream_get_queue(stream), waits, signals,
+                                 executable_, kernel.ordinal, &config,
+                                 constants.data(), constants.size(),
+                                 bindings.begin(), bindings.size(), barriers,
+                                 HRX_DISPATCH_FLAG_NONE),
+              kernel.name);
+      });
       return;
     }
+    join(stream);
     check(hrx_stream_dispatch(stream, executable_, kernel.ordinal, &config,
                               constants.data(), constants.size(),
                               bindings.begin(), bindings.size(),
@@ -434,13 +454,66 @@ class Cns {
 
   hrx_stream_t stream_for(int box) { return streams_[box % streams_.size()]; }
 
-  // As AMReX LOOM's flush_all: an empty recording after immediate dispatches
-  // (system-scope release), then submit every stream before waiting on any.
-  void flush_all() {
-    for (auto& [stream, pending] : unreleased_) {
-      if (pending) check(hrx_stream_barrier(stream, nullptr), "hrx_stream_barrier");
+  // Immediate work signals a timeline of this example's own per stream, as
+  // AMReX LOOM's does: only stream operations advance HRX's stream timeline.
+  // Until a stream joins its direct timeline, that timeline's last point
+  // follows everything on the stream.
+  struct Direct {
+    hrx_semaphore_t semaphore = nullptr;
+    uint64_t value = 0;
+    bool joined = true;
+  };
+
+  // The point after all work queued on |stream| so far.
+  hrx_timeline_point_t tail(hrx_stream_t stream) {
+    check(hrx_stream_flush(stream), "hrx_stream_flush");
+    auto it = direct_.find(stream);
+    if (it != direct_.end() && !it->second.joined) {
+      return {it->second.semaphore, it->second.value};
     }
-    unreleased_.clear();
+    hrx_timeline_point_t point{};
+    check(hrx_stream_get_timeline_position(stream, &point),
+          "hrx_stream_get_timeline_position");
+    return point;
+  }
+
+  // Submits one direct queue operation after |stream|'s tail, signaling the
+  // next point of its direct timeline, with no barriers.
+  template <class Submit>
+  void submit_direct(hrx_stream_t stream, Submit&& submit) {
+    const hrx_timeline_point_t after = tail(stream);
+    Direct& direct = direct_[stream];
+    if (!direct.semaphore) {
+      check(hrx_semaphore_create(device_, 0, &direct.semaphore), "hrx_semaphore_create");
+    }
+    direct.joined = false;
+    hrx_semaphore_t wait_semaphore = after.semaphore;
+    uint64_t wait_value = after.value;
+    hrx_semaphore_t signal_semaphore = direct.semaphore;
+    uint64_t signal_value = ++direct.value;
+    const hrx_semaphore_list_t waits{&wait_semaphore, &wait_value,
+                                     after.value ? 1u : 0u};
+    const hrx_semaphore_list_t signals{&signal_semaphore, &signal_value, 1};
+    static const hrx_barrier_list_t no_barriers{0, nullptr};
+    static const hrx_queue_barriers_t barriers{&no_barriers, &no_barriers};
+    submit(&waits, &signals, &barriers);
+  }
+
+  // Orders |stream| after its direct work, before a stream operation or wait.
+  // The join is a queue barrier with system-scope visibility, so it also
+  // publishes the direct work to the host.
+  void join(hrx_stream_t stream) {
+    auto it = direct_.find(stream);
+    if (it == direct_.end() || it->second.joined) return;
+    check(hrx_stream_wait_on(stream, {it->second.semaphore, it->second.value}),
+          "hrx_stream_wait_on");
+    it->second.joined = true;
+  }
+
+  // As AMReX LOOM's flush_all: join immediate work (system-scope release),
+  // then submit every stream before waiting on any.
+  void flush_all() {
+    for (auto& [stream, direct] : direct_) join(stream);
     for (hrx_stream_t stream : streams_) {
       check(hrx_stream_flush(stream), "hrx_stream_flush");
     }
@@ -449,6 +522,7 @@ class Cns {
   void synchronize() {
     if (options_.flush_first || options_.immediate) flush_all();
     for (hrx_stream_t stream : streams_) {
+      join(stream);
       check(hrx_stream_synchronize(stream, HRX_WAIT_FLAG_NONE), "hrx_stream_synchronize");
     }
     for (auto& [stream, staging] : staging_) staging.used = 0;
@@ -465,6 +539,7 @@ class Cns {
     }
     if (streams_.size() == 1) return;
     for (size_t s = 0; s < streams_.size(); ++s) {
+      join(streams_[s]);
       check(hrx_event_record(events_[s], streams_[s]), "hrx_event_record");
     }
     for (size_t s = 0; s < streams_.size(); ++s) {
@@ -578,6 +653,7 @@ class Cns {
   // CNS::advance with RungeKutta::RK2.
   void advance(double dt) {
     std::swap(old_, new_);  // StateData::swapTimeLevels
+    join(streams_[0]);
     check(hrx_stream_update_buffer_linear(streams_[0], &dt, sizeof(dt), time_step_, 0),
           "hrx_stream_update_buffer_linear");
     if (options_.graph) {
@@ -691,6 +767,7 @@ class Cns {
 
   hrx_buffer_t allocate_bytes(size_t bytes) {
     hrx_buffer_t buffer = nullptr;
+    join(streams_[0]);
     check(hrx_buffer_allocate(streams_[0], bytes, HRX_MEMORY_TYPE_DEVICE_LOCAL,
                               HRX_BUFFER_USAGE_DEFAULT, &buffer),
           "hrx_buffer_allocate");
@@ -701,6 +778,7 @@ class Cns {
   // The_Pinned_Arena: host memory the device can read, mapped at one address.
   Pinned allocate_pinned(size_t bytes) {
     Pinned p;
+    join(streams_[0]);
     check(hrx_buffer_allocate(streams_[0], bytes,
                               HRX_MEMORY_TYPE_HOST_LOCAL | HRX_MEMORY_TYPE_DEVICE_VISIBLE,
                               HRX_BUFFER_USAGE_DEFAULT, &p.buffer),
@@ -719,6 +797,7 @@ class Cns {
   // amrex_loom::stream_synchronize: submit every stream, then wait for one.
   void amrex_sync(hrx_stream_t stream) {
     flush_all();
+    join(stream);
     check(hrx_stream_synchronize(stream, HRX_WAIT_FLAG_NONE), "hrx_stream_synchronize");
     staging_[stream].used = 0;
   }
@@ -740,6 +819,7 @@ class Cns {
   void copy_h2d(hrx_stream_t stream, const void* host, hrx_buffer_t dst,
                 size_t offset, size_t bytes) {
     if (!options_.immediate) {
+      join(stream);
       check(hrx_stream_copy_h2d_linear(stream, host, dst, offset, bytes), "hrx_stream_copy_h2d_linear");
       return;
     }
@@ -766,24 +846,14 @@ class Cns {
       source = &staging.pinned;
       source_offset = at;
     }
-    check(hrx_stream_flush(stream), "hrx_stream_flush");
-    hrx_timeline_point_t after{};
-    check(hrx_stream_get_timeline_position(stream, &after),
-          "hrx_stream_get_timeline_position");
-    hrx_semaphore_t timeline = nullptr;
-    check(hrx_stream_get_semaphore(stream, &timeline), "hrx_stream_get_semaphore");
-    uint64_t done = 0;
-    check(hrx_stream_advance_timeline(stream, &done), "hrx_stream_advance_timeline");
-    hrx_semaphore_t wait_semaphore = after.semaphore;
-    uint64_t wait_value = after.value;
-    const hrx_semaphore_list_t waits{&wait_semaphore, &wait_value, after.value ? 1u : 0u};
-    const hrx_semaphore_list_t signals{&timeline, &done, 1};
-    static const hrx_barrier_list_t no_barriers{0, nullptr};
-    static const hrx_queue_barriers_t barriers{&no_barriers, &no_barriers};
-    unreleased_[stream] = true;
-    check(hrx_queue_copy_linear(hrx_stream_get_queue(stream), &waits, &signals, source->buffer,
-                         source_offset, dst, offset, bytes, &barriers),
-          "hrx_queue_copy_linear");
+    submit_direct(stream, [&](const hrx_semaphore_list_t* waits,
+                              const hrx_semaphore_list_t* signals,
+                              const hrx_queue_barriers_t* barriers) {
+      check(hrx_queue_copy_linear(hrx_stream_get_queue(stream), waits, signals,
+                                  source->buffer, source_offset, dst, offset, bytes,
+                                  barriers),
+            "hrx_queue_copy_linear");
+    });
   }
 
   void fp_setup() {
@@ -862,9 +932,11 @@ class Cns {
     fp_src_ent_dev_ = allocate_bytes(entries.size() * sizeof(int));
     fp_src_a4_dev_ = allocate_bytes(size_t(2) * boxes_ * kArray4Bytes);
     fp_src_a4_pin_ = allocate_pinned(size_t(2) * boxes_ * kArray4Bytes);
+    join(streams_[0]);
     check(hrx_stream_copy_h2d_linear(streams_[0], boxes.data(), fp_boxes_dev_, 0,
                               boxes.size() * sizeof(int)),
           "hrx_stream_copy_h2d_linear");
+    join(streams_[0]);
     check(hrx_stream_copy_h2d_linear(streams_[0], entries.data(), fp_dst_ent_dev_, 0,
                               entries.size() * sizeof(int)),
           "hrx_stream_copy_h2d_linear");
@@ -1115,9 +1187,7 @@ class Cns {
     check(hrx_device_query_queue_family_memory_scope(
               device_, family_, HRX_MEMORY_SITE_PROGRAM, &ak_scope_),
           "hrx_device_query_queue_family_memory_scope");
-    check(hrx_executable_load_file(device_, options_.amrex_code_object, "amdgpu",
-                                   "gfx90a", &ak_executable_),
-          "hrx_executable_load_file (AMReX)");
+    ak_executable_ = load_executable(options_.amrex_code_object);
     FILE* f = std::fopen(options_.amrex_spec, "r");
     if (!f) {
       std::fprintf(stderr, "cns_loom: cannot read %s\n", options_.amrex_spec);
@@ -1156,6 +1226,7 @@ class Cns {
                              kGamma * ru / (kMu * (kGamma - 1.0)), 0.72, 1.458e-5, 110.4,
                              kSmallr, kSmallp, -1.0, -1.0, -1.0};
     ak_parm_ = allocate_buffer(12);
+    join(streams_[0]);
     check(hrx_stream_copy_h2d_linear(streams_[0], parm, ak_parm_, 0, sizeof(parm)),
           "hrx_stream_copy_h2d_linear");
     check(hrx_stream_synchronize(streams_[0], HRX_WAIT_FLAG_NONE), "hrx_stream_synchronize");
@@ -1276,29 +1347,18 @@ class Cns {
   void ak_submit(hrx_stream_t stream, const AkPacked& p) {
     const hrx_dispatch_config_t& config = p.config;
     if (options_.immediate) {
-      check(hrx_stream_flush(stream), "hrx_stream_flush");
-      hrx_timeline_point_t after{};
-      check(hrx_stream_get_timeline_position(stream, &after),
-            "hrx_stream_get_timeline_position");
-      hrx_semaphore_t timeline = nullptr;
-      check(hrx_stream_get_semaphore(stream, &timeline), "hrx_stream_get_semaphore");
-      uint64_t done = 0;
-      check(hrx_stream_advance_timeline(stream, &done), "hrx_stream_advance_timeline");
-      hrx_semaphore_t wait_semaphore = after.semaphore;
-      uint64_t wait_value = after.value;
-      const hrx_semaphore_list_t waits{&wait_semaphore, &wait_value,
-                                       after.value ? 1u : 0u};
-      const hrx_semaphore_list_t signals{&timeline, &done, 1};
-      static const hrx_barrier_list_t no_barriers{0, nullptr};
-      static const hrx_queue_barriers_t barriers{&no_barriers, &no_barriers};
-      unreleased_[stream] = true;
-      check(hrx_queue_dispatch(hrx_stream_get_queue(stream), &waits, &signals,
-                               ak_executable_, p.ordinal, &config, p.block.data(),
-                               p.block.size(), nullptr, 0, &barriers,
-                               HRX_DISPATCH_FLAG_CUSTOM_DIRECT_ARGUMENTS),
-            "hrx_queue_dispatch (AMReX kernel)");
+      submit_direct(stream, [&](const hrx_semaphore_list_t* waits,
+                                const hrx_semaphore_list_t* signals,
+                                const hrx_queue_barriers_t* barriers) {
+        check(hrx_queue_dispatch(hrx_stream_get_queue(stream), waits, signals,
+                                 ak_executable_, p.ordinal, &config, p.block.data(),
+                                 p.block.size(), nullptr, 0, barriers,
+                                 HRX_DISPATCH_FLAG_CUSTOM_DIRECT_ARGUMENTS),
+              "hrx_queue_dispatch (AMReX kernel)");
+      });
       return;
     }
+    join(stream);
     check(hrx_stream_dispatch(stream, ak_executable_, p.ordinal, &config, p.block.data(),
                               p.block.size(), nullptr, 0,
                               HRX_DISPATCH_FLAG_CUSTOM_DIRECT_ARGUMENTS),
@@ -1512,6 +1572,7 @@ class Cns {
                          << kSmallp,
              {whole_ref(new_, state_box_ * boxes_),
               whole_ref(partial_, partial_host_.size())});
+    join(streams_[0]);
     check(hrx_stream_copy_d2h_linear(streams_[0], partial_, 0, partial_host_.data(),
                               partial_host_.size() * sizeof(double)),
           "hrx_stream_copy_d2h_linear");
@@ -1530,6 +1591,7 @@ class Cns {
     dispatch(streams_[0], sums_, cells, Constants() << cells << bs_ << groups,
              {whole_ref(new_, state_box_ * boxes_),
               whole_ref(sums_partial_, sums_host_.size())});
+    join(streams_[0]);
     check(hrx_stream_copy_d2h_linear(streams_[0], sums_partial_, 0, sums_host_.data(),
                               sums_host_.size() * sizeof(double)),
           "hrx_stream_copy_d2h_linear");
@@ -1582,7 +1644,7 @@ class Cns {
   hrx_device_t device_ = nullptr;
   std::vector<hrx_stream_t> streams_;
   std::vector<hrx_event_t> events_;
-  std::map<hrx_stream_t, bool> unreleased_;
+  std::map<hrx_stream_t, Direct> direct_;
   // --phase-times (with --host-sync): wall time from the end of the previous
   // phase to the end of this phase's host synchronization, per phase name.
   std::map<std::string, std::pair<int, double>> phase_times_;
