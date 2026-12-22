@@ -315,5 +315,5 @@ over 20% against one chain.
 - Report four queues backed by one Metal queue: done in step 6.2, easy to change.
 - "Runs unchanged" is taken to mean "runs with `float` and the Metal device
   names", as described [above](#what-the-spike-showed).
-- **Open:** should the CNS host and its kernels be kept in the repository as a
-  manual benchmark? They exist only in a temporary directory and on the fork.
+- The CNS host and its kernels are kept in `libhrx/examples/cns` as a manual
+  benchmark.

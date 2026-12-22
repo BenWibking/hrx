@@ -1,0 +1,59 @@
+# Copyright 2026 The IREE Authors
+#
+# Licensed under the Apache License v2.0 with LLVM Exceptions.
+# See https://llvm.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Compressible Navier-Stokes benchmark on the Metal driver. See README.md.
+
+# bazel-to-cmake: skip
+
+load("//libhrx/build_tools/bazel:cc.bzl", "hrx_cc_binary")
+load("//loom/build_tools/bazel:build_defs.bzl", "loom_config_compatible_with")
+load("//loom/build_tools/bazel:defs.bzl", "loom_cxx_library", "loom_kernel_binary", "loom_target_profile")
+
+package(
+    default_visibility = ["//visibility:private"],
+    licenses = ["notice"],  # Apache 2.0
+)
+
+_KERNELS_COMPATIBLE_WITH = loom_config_compatible_with([
+    "//loom/config/emit:air_metallib",
+    "//loom/config/import:cxx",
+])
+
+loom_target_profile(
+    name = "apple7",
+    family = "air",
+    selector = "apple7",
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+)
+
+loom_cxx_library(
+    name = "kernels",
+    srcs = ["cns.cxx"],
+    tags = ["manual"],
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+)
+
+loom_kernel_binary(
+    name = "cns_metallib",
+    out = "cns.metallib",
+    tags = ["manual"],
+    target = ":apple7",
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+    deps = [":kernels"],
+)
+
+hrx_cc_binary(
+    name = "cns",
+    srcs = ["cns.cpp"],
+    args = ["$(rootpath :cns_metallib)"],
+    data = [":cns_metallib"],
+    tags = ["manual"],
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH + select({
+        "//runtime/config/hal:driver_metal": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    deps = ["//libhrx/src/libhrx:hrx_static"],
+)
