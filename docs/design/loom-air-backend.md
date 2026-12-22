@@ -50,7 +50,8 @@ generation." This is that proposal.
 
 - Graphics, textures, ray tracing, and iOS.
 - FP64 emulation. AMReX uses its single-precision build here.
-- Cooperative matrices, `f16`, `bf16` and FP8. AMReX does not need them.
+- Cooperative matrices, `f16` arithmetic, `bf16` and FP8. AMReX does not need
+  them. `f16` can be stored, converted, compared and selected.
 - Metal 3 and macOS 15.
 - Emitting native Apple GPU instructions. The ISA is undocumented, and Metal
   has no supported way to load it from a third-party compiler.

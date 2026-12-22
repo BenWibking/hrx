@@ -245,6 +245,7 @@ static uint32_t loom_air_emit_scalar_byte_length(
     case AIR_CORE_REG_CLASS_ID_I8:
       return 1;
     case AIR_CORE_REG_CLASS_ID_I16:
+    case AIR_CORE_REG_CLASS_ID_F16:
       return 2;
     case AIR_CORE_REG_CLASS_ID_I32:
     case AIR_CORE_REG_CLASS_ID_F32:
@@ -252,6 +253,15 @@ static uint32_t loom_air_emit_scalar_byte_length(
     default:
       return 8;
   }
+}
+
+// Integer type holding the bit pattern of the float |value_id|.
+static loom_air_type_t loom_air_emit_float_bits_type(
+    const loom_air_emit_state_t* state, loom_value_id_t value_id) {
+  return loom_air_emit_register_class(state, value_id) ==
+                 AIR_CORE_REG_CLASS_ID_F16
+             ? state->register_types[AIR_CORE_REG_CLASS_ID_I16]
+             : state->i32_type;
 }
 
 static iree_status_t loom_air_emit_typed_pointer(
@@ -288,6 +298,8 @@ static iree_status_t loom_air_emit_coherent_access(
           IREE_SVL("air.load.device_coherent.i32.p1i32"),
       [AIR_CORE_REG_CLASS_ID_I64] =
           IREE_SVL("air.load.device_coherent.i64.p1i64"),
+      [AIR_CORE_REG_CLASS_ID_F16] =
+          IREE_SVL("air.load.device_coherent.f16.p1f16"),
       [AIR_CORE_REG_CLASS_ID_F32] =
           IREE_SVL("air.load.device_coherent.f32.p1f32"),
   };
@@ -300,6 +312,8 @@ static iree_status_t loom_air_emit_coherent_access(
           IREE_SVL("air.store.device_coherent.i32.p1i32"),
       [AIR_CORE_REG_CLASS_ID_I64] =
           IREE_SVL("air.store.device_coherent.i64.p1i64"),
+      [AIR_CORE_REG_CLASS_ID_F16] =
+          IREE_SVL("air.store.device_coherent.f16.p1f16"),
       [AIR_CORE_REG_CLASS_ID_F32] =
           IREE_SVL("air.store.device_coherent.f32.p1f32"),
   };
@@ -521,8 +535,9 @@ static iree_status_t loom_air_emit_packet(
                                      loom_air_emit_immediate(packet), &result);
       break;
     case AIR_CORE_FORMAT_FLOAT_CONSTANT:
-      status = loom_air_constant_f32(
-          state->builder, (uint32_t)loom_air_emit_immediate(packet), &result);
+      status = loom_air_constant_float(
+          state->builder, loom_air_emit_value_type(state, result_id),
+          (uint32_t)loom_air_emit_immediate(packet), &result);
       break;
     case AIR_CORE_FORMAT_CALL:
       status = loom_air_emit_call(state, packet, LOOM_AIR_FUNCTION_EFFECTS_NONE,
@@ -996,10 +1011,12 @@ static iree_status_t loom_air_loop_results_store(
       case AIR_CORE_REG_CLASS_ID_I1:
         uses_flags = true;
         continue;
+      case AIR_CORE_REG_CLASS_ID_F16:
       case AIR_CORE_REG_CLASS_ID_F32: {
         loom_air_value_t bits = 0;
         IREE_RETURN_IF_ERROR(loom_air_build_cast(
-            function, LOOM_AIR_CAST_BITCAST, value, state->i32_type, &bits));
+            function, LOOM_AIR_CAST_BITCAST, value,
+            loom_air_emit_float_bits_type(state, results.values[i]), &bits));
         value = bits;
         break;
       }
@@ -1050,8 +1067,9 @@ static iree_status_t loom_air_loop_results_load(loom_air_emit_state_t* state,
       case AIR_CORE_REG_CLASS_ID_I1:
         uses_flags = true;
         continue;
+      case AIR_CORE_REG_CLASS_ID_F16:
       case AIR_CORE_REG_CLASS_ID_F32:
-        narrow_type = state->i32_type;
+        narrow_type = loom_air_emit_float_bits_type(state, results.values[i]);
         break;
       case AIR_CORE_REG_CLASS_ID_DEVICE_PTR:
       case AIR_CORE_REG_CLASS_ID_THREADGROUP_PTR:
@@ -1543,6 +1561,8 @@ static iree_status_t loom_air_emit_initialize_types(
   state->i8_type = state->register_types[AIR_CORE_REG_CLASS_ID_I8];
   state->i32_type = state->register_types[AIR_CORE_REG_CLASS_ID_I32];
   state->i64_type = state->register_types[AIR_CORE_REG_CLASS_ID_I64];
+  IREE_RETURN_IF_ERROR(loom_air_type_f16(
+      builder, &state->register_types[AIR_CORE_REG_CLASS_ID_F16]));
   IREE_RETURN_IF_ERROR(loom_air_type_f32(
       builder, &state->register_types[AIR_CORE_REG_CLASS_ID_F32]));
   IREE_RETURN_IF_ERROR(loom_air_type_pointer(

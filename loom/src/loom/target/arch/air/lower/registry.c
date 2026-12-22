@@ -38,6 +38,9 @@ static bool loom_air_scalar_register_class(loom_type_t type,
     case LOOM_SCALAR_TYPE_OFFSET:
       *out_class = AIR_CORE_REG_CLASS_ID_I64;
       return true;
+    case LOOM_SCALAR_TYPE_F16:
+      *out_class = AIR_CORE_REG_CLASS_ID_F16;
+      return true;
     case LOOM_SCALAR_TYPE_F32:
       *out_class = AIR_CORE_REG_CLASS_ID_F32;
       return true;
@@ -198,6 +201,36 @@ static const loom_low_lower_function_storage_mapping_t kAirFunctionStorage[] = {
      LOOM_LOW_LOWER_FUNCTION_STORAGE_SOURCE_SCALAR_VIEW},
 };
 
+// Reports whether |type| already has an AIR register, so control flow can carry
+// it without being split into scalars.
+static bool loom_air_source_vector_carrier_supported(
+    void* user_data, const loom_target_facts_t* target_facts,
+    const loom_module_t* module, const loom_value_fact_table_t* fact_table,
+    loom_value_id_t value_id, loom_type_t type) {
+  uint16_t register_class = 0;
+  return loom_air_type_is_reference(type) ||
+         loom_air_scalar_register_class(type, &register_class);
+}
+
+static bool loom_air_source_type_supported(void* user_data,
+                                           const loom_module_t* module,
+                                           loom_type_t type) {
+  uint16_t register_class = 0;
+  return loom_air_type_is_reference(type) ||
+         loom_air_scalar_register_class(type, &register_class);
+}
+
+// AIR registers are scalars. Vector operations lower lane by lane, and control
+// flow carries each lane of a vector separately.
+static const loom_target_vector_packet_policy_t kAirVectorPacketPolicy = {
+    .index_bit_count = 64u,
+    .offset_bit_count = 64u,
+    .flags = LOOM_TARGET_VECTOR_PACKET_POLICY_FLAG_BOUNDARY_PROJECTION |
+             LOOM_TARGET_VECTOR_PACKET_POLICY_FLAG_SCALAR_BOUNDARY_COMPONENTS,
+    .maximum_unpacketized_bit_count =
+        LOOM_TARGET_VECTOR_PACKET_UNBOUNDED_BIT_COUNT,
+};
+
 static const loom_low_lower_policy_t kAirLowLowerPolicy = {
     .name = IREE_SVL("air-lower"),
     .error_catalog = &loom_error_catalog_core,
@@ -213,6 +246,10 @@ static const loom_low_lower_policy_t kAirLowLowerPolicy = {
                            .scalar_alignment = 8},
     .function_storage = {.mappings = kAirFunctionStorage,
                          .count = IREE_ARRAYSIZE(kAirFunctionStorage)},
+    .vector_packet_policy = &kAirVectorPacketPolicy,
+    .source_type_supported = {.fn = loom_air_source_type_supported},
+    .source_vector_carrier_supported =
+        {.fn = loom_air_source_vector_carrier_supported},
     .map_type = {.fn = loom_air_map_type},
     .map_value = {.fn = loom_air_map_value},
     .map_argument = {.fn = loom_air_map_argument},

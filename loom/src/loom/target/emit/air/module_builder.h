@@ -238,6 +238,8 @@ iree_status_t loom_air_type_void(loom_air_module_builder_t* builder,
 iree_status_t loom_air_type_integer(loom_air_module_builder_t* builder,
                                     uint32_t bit_width,
                                     loom_air_type_t* out_type);
+iree_status_t loom_air_type_f16(loom_air_module_builder_t* builder,
+                                loom_air_type_t* out_type);
 iree_status_t loom_air_type_f32(loom_air_module_builder_t* builder,
                                 loom_air_type_t* out_type);
 iree_status_t loom_air_type_vector(loom_air_module_builder_t* builder,
@@ -264,9 +266,10 @@ iree_status_t loom_air_type_function(loom_air_module_builder_t* builder,
 iree_status_t loom_air_constant_integer(loom_air_module_builder_t* builder,
                                         loom_air_type_t type, int64_t value,
                                         loom_air_value_t* out_value);
-// Interns a 32-bit floating-point constant from its bit pattern.
-iree_status_t loom_air_constant_f32(loom_air_module_builder_t* builder,
-                                    uint32_t bits, loom_air_value_t* out_value);
+// Interns a constant of the floating-point |type| from its bit pattern.
+iree_status_t loom_air_constant_float(loom_air_module_builder_t* builder,
+                                      loom_air_type_t type, uint32_t bits,
+                                      loom_air_value_t* out_value);
 
 // Defines an uninitialized internal threadgroup array with exact
 // |byte_length|. The value has type [N x i8] addrspace(3)*.

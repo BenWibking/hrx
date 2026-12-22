@@ -115,10 +115,12 @@ I8 = AirScalar("i8", 1)
 I16 = AirScalar("i16", 2)
 I32 = AirScalar("i32", 4)
 I64 = AirScalar("i64", 8)
+F16 = AirScalar("f16", 2, is_float=True)
 F32 = AirScalar("f32", 4, is_float=True)
-AIR_SCALARS = (I1, I8, I16, I32, I64, F32)
+AIR_SCALARS = (I1, I8, I16, I32, I64, F16, F32)
 AIR_INTEGERS = (I8, I16, I32, I64)
-AIR_MEMORY_SCALARS = (I8, I16, I32, I64, F32)
+AIR_FLOATS = (F16, F32)
+AIR_MEMORY_SCALARS = (I8, I16, I32, I64, *AIR_FLOATS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,7 +164,14 @@ BINARY_OPCODES = {
 BOOLEAN_OPERATIONS = ("and", "or", "xor")
 OVERFLOW_OPERATIONS = ("add", "sub", "mul", "shl")
 FLOAT_BINARY_OPCODES = {"fadd": 0, "fsub": 1, "fmul": 2, "fdiv": 4}
-_CAST_OPCODES = {"trunc": 0, "zext": 1, "sext": 2, "bitcast": 11}
+_CAST_OPCODES = {
+    "trunc": 0,
+    "zext": 1,
+    "sext": 2,
+    "fptrunc": 7,
+    "fpext": 8,
+    "bitcast": 11,
+}
 
 INTEGER_PREDICATES = {
     "eq": 32,
@@ -193,7 +202,7 @@ FLOAT_PREDICATES = {
     "une": 14,
 }
 
-# Every cast between two distinct integer widths, plus the f32 bit pattern.
+# Every cast between two distinct integer widths.
 INTEGER_CASTS = tuple(
     (operation, source, result)
     for source in (I1, *AIR_INTEGERS)
@@ -206,7 +215,9 @@ INTEGER_CASTS = tuple(
         else ()
     )
 )
-BIT_CASTS = ((F32, I32), (I32, F32))
+# Casts between a float and the integer holding its bit pattern.
+BIT_CASTS = ((F32, I32), (I32, F32), (F16, I16), (I16, F16))
+FLOAT_CASTS = (("fpext", F16, F32), ("fptrunc", F32, F16))
 
 INTEGER_FLOAT_CONVERSIONS = tuple(
     (sign, integer) for integer in AIR_INTEGERS for sign in ("s", "u")
@@ -519,6 +530,7 @@ def _arithmetic_descriptors() -> tuple[Descriptor, ...]:
             )
             for operation, opcode in FLOAT_BINARY_OPCODES.items()
         ),
+        # Negating a half would canonicalize NaN payloads.
         _descriptor(
             "air.fneg.f32",
             AirEncodingFormat.FLOAT_NEGATE,
@@ -540,6 +552,7 @@ def _cast_descriptors() -> tuple[Descriptor, ...]:
             )
             for operation, source, result in (
                 *INTEGER_CASTS,
+                *FLOAT_CASTS,
                 *(("bitcast", source, result) for source, result in BIT_CASTS),
             )
         ),
@@ -589,12 +602,13 @@ def _comparison_descriptors() -> tuple[Descriptor, ...]:
         ),
         *(
             _descriptor(
-                f"air.fcmp.{predicate}.f32",
+                f"air.fcmp.{predicate}.{scalar.name}",
                 AirEncodingFormat.COMPARE,
                 encoding_id=encoding,
                 result=I1.reg_class,
-                operands=(("lhs", F32.reg_class), ("rhs", F32.reg_class)),
+                operands=(("lhs", scalar.reg_class), ("rhs", scalar.reg_class)),
             )
+            for scalar in AIR_FLOATS
             for predicate, encoding in FLOAT_PREDICATES.items()
         ),
         *(

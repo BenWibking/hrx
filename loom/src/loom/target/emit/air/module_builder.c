@@ -47,6 +47,7 @@ enum {
   LOOM_AIR_TYPE_CODE_FLOAT = 3,
   LOOM_AIR_TYPE_CODE_INTEGER = 7,
   LOOM_AIR_TYPE_CODE_POINTER = 8,
+  LOOM_AIR_TYPE_CODE_HALF = 10,
   LOOM_AIR_TYPE_CODE_ARRAY = 11,
   LOOM_AIR_TYPE_CODE_VECTOR = 12,
   LOOM_AIR_TYPE_CODE_METADATA = 16,
@@ -331,6 +332,13 @@ iree_status_t loom_air_type_integer(loom_air_module_builder_t* builder,
       out_type);
 }
 
+iree_status_t loom_air_type_f16(loom_air_module_builder_t* builder,
+                                loom_air_type_t* out_type) {
+  return loom_air_type_intern(
+      builder, &(loom_air_type_entry_t){.code = LOOM_AIR_TYPE_CODE_HALF},
+      out_type);
+}
+
 iree_status_t loom_air_type_f32(loom_air_module_builder_t* builder,
                                 loom_air_type_t* out_type) {
   return loom_air_type_intern(
@@ -430,11 +438,11 @@ iree_status_t loom_air_constant_integer(loom_air_module_builder_t* builder,
                                   (uint64_t)extended, out_value);
 }
 
-iree_status_t loom_air_constant_f32(loom_air_module_builder_t* builder,
-                                    uint32_t bits,
-                                    loom_air_value_t* out_value) {
-  loom_air_type_t type = 0;
-  IREE_RETURN_IF_ERROR(loom_air_type_f32(builder, &type));
+iree_status_t loom_air_constant_float(loom_air_module_builder_t* builder,
+                                      loom_air_type_t type, uint32_t bits,
+                                      loom_air_value_t* out_value) {
+  IREE_ASSERT(builder->types[type].code == LOOM_AIR_TYPE_CODE_HALF ||
+              builder->types[type].code == LOOM_AIR_TYPE_CODE_FLOAT);
   return loom_air_constant_intern(builder, type, LOOM_AIR_CONSTANT_CODE_FLOAT,
                                   bits, out_value);
 }

@@ -158,3 +158,69 @@ low.func.def target<air.core>(@target) abi(hal_kernel) @address_casts(%a: reg<ai
   %signed = sext.i32.i64 %a
   return %unsigned, %signed
 }
+
+// ====
+air.target<apple7> @target
+
+// Halves are registers, and convert through the bits of an i16.
+func.def target(@target) @half_values(%bits: i16, %b: f32) -> (f32) {
+  %a = scalar.bitcast %bits : i16 to f16
+  %scale = scalar.constant 1.5 : f16
+  %narrow = scalar.fptrunc %b : f32 to f16
+  %below = scalar.cmpf olt, %a, %scale : f16
+  %selected = scf.select %below, %a, %narrow : f16
+  %wide = scalar.extf %selected : f16 to f32
+  func.return %wide : f32
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @half_values(%bits: reg<air.i16>, %b: reg<air.f32>) -> (reg<air.f32>) asm {
+  %a = bitcast.i16.f16 %bits
+  %scale = const.f16 15872
+  %narrow = fptrunc.f32.f16 %b
+  %below = fcmp.olt.f16 %a, %scale
+  %selected = select.f16 %below, %a, %narrow
+  %wide = fpext.f16.f32 %selected
+  return %wide
+}
+
+// ====
+air.target<apple7> @target
+
+// Negating a half keeps the payload of a NaN, so it edits the bits.
+func.def target(@target) @half_negation(%a: f16) -> (f16) {
+  %negated = scalar.negf %a : f16
+  func.return %negated : f16
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @half_negation(%a: reg<air.f16>) -> (reg<air.f16>) asm {
+  %9 = bitcast.f16.i16 %a
+  %10 = const.i16 -32768
+  %11 = xor.i16 %9, %10
+  %negated = bitcast.i16.f16 %11
+  return %negated
+}
+
+// ====
+air.target<apple7> @target
+
+// Control flow carries every lane of a vector in its own register.
+func.def target(@target) @vector_branch(%condition: i1, %a: i32, %b: i32) -> (i32) {
+  %selected = scf.if %condition -> (vector<2xi32>) {
+    %forward = vector.from_elements %a, %b : vector<2xi32>
+    scf.yield %forward : vector<2xi32>
+  } else {
+    %reverse = vector.from_elements %b, %a : vector<2xi32>
+    scf.yield %reverse : vector<2xi32>
+  }
+  %first = vector.extract %selected[0] : vector<2xi32> -> i32
+  %second = vector.extract %selected[1] : vector<2xi32> -> i32
+  %difference = scalar.subi %first, %second : i32
+  func.return %difference : i32
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @vector_branch(%condition: reg<air.i1>, %a: reg<air.i32>, %b: reg<air.i32>) -> (reg<air.i32>) asm {
+  %19 = select.i32 %condition, %a, %b
+  %20 = select.i32 %condition, %b, %a
+  %difference = sub.i32 %19, %20
+  return %difference
+}

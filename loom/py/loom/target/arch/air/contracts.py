@@ -31,6 +31,7 @@ from loom.dsl import Op
 from loom.error.target import ERR_TARGET_050
 from loom.target.arch.air.descriptors import (
     AIR_CORE_DESCRIPTOR_SET,
+    AIR_FLOATS,
     AIR_INTEGERS,
     AIR_MEMORY_SCALARS,
     AIR_POINTERS,
@@ -39,10 +40,12 @@ from loom.target.arch.air.descriptors import (
     ATOMIC_SCOPES,
     ATOMIC_STORAGES,
     BARRIERS,
+    BIT_CASTS,
     BUILTIN_DIMENSIONS,
     BUILTINS,
     F32,
     FAST_FLOAT_CALLS,
+    FLOAT_CASTS,
     FLOAT_PREDICATES,
     I1,
     I16,
@@ -248,11 +251,15 @@ def _constant_rules() -> Iterator[DescriptorRule]:
         (Guard.value_type("result", _I1), Guard.value_exact_i64("result")),
         _constant(I1, ValueProject.exact_i64("result")),
     )
-    yield _rule(
-        scalar_conversion.scalar_constant,
-        (Guard.value_type("result", _F32), Guard.value_exact_float("result")),
-        _constant(F32, ValueProject.float_bits("result")),
-    )
+    for scalar in AIR_FLOATS:
+        yield _rule(
+            scalar_conversion.scalar_constant,
+            (
+                Guard.value_type("result", Scalar(scalar.name)),
+                Guard.value_exact_float("result"),
+            ),
+            _constant(scalar, ValueProject.float_bits("result")),
+        )
     for type_pattern in (_INDEX, _OFFSET):
         yield _rule(
             index.index_constant,
@@ -542,9 +549,13 @@ def _float_rules() -> Iterator[DescriptorRule]:
         ),
     )
     for predicate in FLOAT_PREDICATES:
-        yield _compare_rule(
-            scalar_comparison.scalar_cmpf, predicate, _F32, f"air.fcmp.{predicate}.f32"
-        )
+        for scalar in AIR_FLOATS:
+            yield _compare_rule(
+                scalar_comparison.scalar_cmpf,
+                predicate,
+                Scalar(scalar.name),
+                f"air.fcmp.{predicate}.{scalar.name}",
+            )
     # The approximate sine of -0 is +0, which an approximation may not introduce
     # unless signed zeros are also waived.
     yield _rule(
@@ -607,12 +618,21 @@ def _conversion_rules() -> Iterator[DescriptorRule]:
                 yield _conversion_rule(
                     scalar_conversion.scalar_trunci, *types, f"air.trunc.{suffix}"
                 )
-    for source, result in (("f32", "i32"), ("i32", "f32")):
+    for source, result in BIT_CASTS:
         yield _conversion_rule(
             scalar_conversion.scalar_bitcast,
-            Scalar(source),
-            Scalar(result),
-            f"air.bitcast.{source}.{result}",
+            Scalar(source.name),
+            Scalar(result.name),
+            f"air.bitcast.{source.name}.{result.name}",
+        )
+    for operation, source, result in FLOAT_CASTS:
+        yield _conversion_rule(
+            scalar_conversion.scalar_extf
+            if operation == "fpext"
+            else scalar_conversion.scalar_fptrunc,
+            Scalar(source.name),
+            Scalar(result.name),
+            f"air.{operation}.{source.name}.{result.name}",
         )
     for sign, integer in INTEGER_FLOAT_CONVERSIONS:
         prefix = "si" if sign == "s" else "ui"
@@ -740,7 +760,7 @@ def _select_rule(
 
 
 def _select_rules() -> Iterator[DescriptorRule]:
-    for scalar in (I1, *AIR_INTEGERS, F32):
+    for scalar in (I1, *AIR_INTEGERS, *AIR_FLOATS):
         yield _select_rule(Scalar(scalar.name), scalar.name)
     for type_pattern in (_INDEX, _OFFSET):
         yield _select_rule(type_pattern, "i64")
