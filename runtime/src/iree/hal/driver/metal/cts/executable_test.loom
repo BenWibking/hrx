@@ -1,0 +1,14 @@
+kernel.def @export0() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%input_buffer: buffer, %output_buffer: buffer, %lhs: i32, %rhs: i32) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %input = buffer.view %input_buffer[%base] : buffer -> view<1xi32>
+  %output = buffer.view %output_buffer[%base] : buffer -> view<1xi32>
+  %value = view.load %input[%x] : view<1xi32> -> i32
+  %partial = scalar.addi %value, %lhs : i32
+  %sum = scalar.addi %partial, %rhs : i32
+  view.store %sum, %output[%x] : i32, view<1xi32>
+  kernel.return
+}

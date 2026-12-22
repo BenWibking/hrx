@@ -1,0 +1,12 @@
+kernel.def @write_workgroup_ids() {
+  %unit = index.constant 1 : index
+  %count = index.constant 32 : index
+  kernel.launch.config workgroups(%count, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%output_buffer: buffer) {
+  %id = kernel.workgroup.id<x> : index
+  %base = index.constant 0 : offset
+  %output = buffer.view %output_buffer[%base] : buffer -> view<32xi32>
+  %value = index.cast %id : index to i32
+  view.store %value, %output[%id] : i32, view<32xi32>
+  kernel.return
+}

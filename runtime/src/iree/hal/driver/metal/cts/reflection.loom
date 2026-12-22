@@ -1,0 +1,36 @@
+kernel.def @mixed_arguments() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%byte: i8, %input_buffer: buffer, %wide: i64, %flag: i1, %half: i16, %scale: f32, %out_buffer: buffer, %word: i32) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %input = buffer.view %input_buffer[%base] : buffer -> view<64xi64>
+  %out = buffer.view %out_buffer[%base] : buffer -> view<6x64xi64>
+  %value = view.load %input[%x] : view<64xi64> -> i64
+  %byte_wide = scalar.extsi %byte : i8 to i64
+  %r0 = scalar.addi %value, %byte_wide : i64
+  %r1 = scalar.addi %value, %wide : i64
+  %flag_wide = scalar.extui %flag : i1 to i64
+  %r2 = scalar.addi %value, %flag_wide : i64
+  %half_wide = scalar.extsi %half : i16 to i64
+  %r3 = scalar.addi %value, %half_wide : i64
+  %value_float = scalar.sitofp %value : i64 to f32
+  %scaled = scalar.mulf %value_float, %scale : f32
+  %r4 = scalar.fptosi %scaled : f32 to i64
+  %word_wide = scalar.extsi %word : i32 to i64
+  %r5 = scalar.addi %value, %word_wide : i64
+  %row0 = index.constant 0 : index
+  view.store %r0, %out[%row0, %x] : i64, view<6x64xi64>
+  %row1 = index.constant 1 : index
+  view.store %r1, %out[%row1, %x] : i64, view<6x64xi64>
+  %row2 = index.constant 2 : index
+  view.store %r2, %out[%row2, %x] : i64, view<6x64xi64>
+  %row3 = index.constant 3 : index
+  view.store %r3, %out[%row3, %x] : i64, view<6x64xi64>
+  %row4 = index.constant 4 : index
+  view.store %r4, %out[%row4, %x] : i64, view<6x64xi64>
+  %row5 = index.constant 5 : index
+  view.store %r5, %out[%row5, %x] : i64, view<6x64xi64>
+  kernel.return
+}

@@ -1,0 +1,187 @@
+# Copyright 2026 The IREE Authors
+#
+# Licensed under the Apache License v2.0 with LLVM Exceptions.
+# See https://llvm.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Conformance and driver-specific tests for the Metal HAL.
+
+# bazel-to-cmake: skip
+
+load("//loom/build_tools/bazel:build_defs.bzl", "loom_config_compatible_with")
+load("//loom/build_tools/bazel:defs.bzl", "loom_kernel_binary", "loom_target_profile")
+load("//runtime/build_tools/bazel:cc.bzl", "iree_runtime_cc_library")
+load("//runtime/build_tools/bazel:cc_test.bzl", "iree_runtime_cc_test")
+load("//runtime/build_tools/bazel:hal_cts.bzl", "iree_runtime_hal_cts_testdata")
+
+package(
+    default_visibility = ["//visibility:public"],
+    features = ["layering_check"],
+    licenses = ["notice"],  # Apache 2.0
+)
+
+_KERNELS_COMPATIBLE_WITH = loom_config_compatible_with([
+    "//loom/config/emit:air_metallib",
+    "//runtime/config/hal:driver_metal",
+])
+
+# The conformance suites name the modules they load.
+_KERNEL_MODULES = [
+    "command_buffer_dispatch_constants_bindings_test",
+    "command_buffer_dispatch_constants_test",
+    "command_buffer_dispatch_indirect_parameters_test",
+    "command_buffer_dispatch_multi_entrypoint_test",
+    "command_buffer_dispatch_multi_workgroup_test",
+    "command_buffer_dispatch_test",
+    "executable_test",
+    "queue_test",
+    "reflection",
+]
+
+loom_target_profile(
+    name = "apple7",
+    testonly = True,
+    family = "air",
+    selector = "apple7",
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+)
+
+[
+    loom_kernel_binary(
+        name = module + "_apple7",
+        testonly = True,
+        srcs = [module + ".loom"],
+        out = module + ".bin",
+        target = ":apple7",
+        target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+    )
+    for module in _KERNEL_MODULES
+]
+
+iree_runtime_hal_cts_testdata(
+    name = "testdata",
+    srcs = [":" + module + "_apple7" for module in _KERNEL_MODULES],
+    backend_names = ["metal"],
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+    target_family = "air",
+    target_key = "apple7",
+    target_name = "apple7",
+)
+
+iree_runtime_cc_library(
+    name = "backends",
+    testonly = True,
+    srcs = ["backends.cc"],
+    deps = [
+        "//runtime/src/iree/hal",
+        "//runtime/src/iree/hal/cts/util:registry",
+        "//runtime/src/iree/hal/driver/metal/registration",
+    ],
+    alwayslink = True,
+)
+
+[
+    iree_runtime_cc_test(
+        name = name,
+        deps = [
+            ":backends",
+            "//runtime/src/iree/hal/cts/util:test_main",
+            suite,
+        ],
+    )
+    for name, suite in {
+        "buffer_tests": "//runtime/src/iree/hal/cts/buffer:all_tests",
+        "command_buffer_tests": "//runtime/src/iree/hal/cts/command_buffer:all_tests",
+        "core_driver_tests": "//runtime/src/iree/hal/cts/core:driver_test",
+        "core_semaphore_tests": "//runtime/src/iree/hal/cts/core:semaphore_test",
+        "core_semaphore_thread_tests": "//runtime/src/iree/hal/cts/core:semaphore_thread_test",
+        "file_tests": "//runtime/src/iree/hal/cts/file:all_tests",
+        "queue_alloca_tests": "//runtime/src/iree/hal/cts/queue:queue_alloca_test",
+        "queue_atomic_tests": "//runtime/src/iree/hal/cts/queue:queue_atomic_test",
+        "queue_host_call_tests": "//runtime/src/iree/hal/cts/queue:queue_host_call_test",
+        "queue_tests": "//runtime/src/iree/hal/cts/queue:queue_test",
+        "queue_transfer_tests": "//runtime/src/iree/hal/cts/queue:queue_transfer_test",
+        "semaphore_submission_tests": "//runtime/src/iree/hal/cts/queue:semaphore_submission_test",
+    }.items()
+]
+
+iree_runtime_cc_test(
+    name = "command_buffer_dispatch_tests",
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+    deps = [
+        ":backends",
+        ":testdata",
+        "//runtime/src/iree/hal/cts/command_buffer:all_dispatch_tests",
+        "//runtime/src/iree/hal/cts/util:test_main",
+    ],
+)
+
+iree_runtime_cc_test(
+    name = "core_executable_tests",
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+    deps = [
+        ":backends",
+        ":testdata",
+        "//runtime/src/iree/hal/cts/core:all_executable_tests",
+        "//runtime/src/iree/hal/cts/util:test_main",
+    ],
+)
+
+iree_runtime_cc_test(
+    name = "queue_dispatch_tests",
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+    deps = [
+        ":backends",
+        ":testdata",
+        "//runtime/src/iree/hal/cts/queue:queue_dispatch_test",
+        "//runtime/src/iree/hal/cts/util:test_main",
+    ],
+)
+
+iree_runtime_cc_test(
+    name = "executable_test",
+    srcs = ["executable_test.cc"],
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+    deps = [
+        ":backends",
+        ":testdata",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/hal",
+        "//runtime/src/iree/hal/cts/util:registry",
+        "//runtime/src/iree/hal/cts/util:test_base",
+        "//runtime/src/iree/hal/cts/util:test_main",
+        "//runtime/src/iree/hal/driver/metal/image",
+        "//runtime/src/iree/testing:gtest",
+    ],
+)
+
+iree_runtime_cc_test(
+    name = "queue_test",
+    srcs = ["queue_test.cc"],
+    target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+    deps = [
+        ":backends",
+        ":testdata",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/hal",
+        "//runtime/src/iree/hal/cts/util:registry",
+        "//runtime/src/iree/hal/cts/util:test_base",
+        "//runtime/src/iree/hal/cts/util:test_main",
+        "//runtime/src/iree/io:file_handle",
+        "//runtime/src/iree/testing:gtest",
+    ],
+)
+
+iree_runtime_cc_test(
+    name = "memory_test",
+    srcs = ["memory_test.cc"],
+    deps = [
+        ":backends",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/hal",
+        "//runtime/src/iree/hal/cts/util:registry",
+        "//runtime/src/iree/hal/cts/util:test_base",
+        "//runtime/src/iree/hal/cts/util:test_main",
+        "//runtime/src/iree/testing:gtest",
+    ],
+)

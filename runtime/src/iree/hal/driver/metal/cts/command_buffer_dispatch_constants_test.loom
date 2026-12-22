@@ -1,0 +1,16 @@
+kernel.def @write_constants() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%v0: i32, %v1: i32, %v2: i32, %v3: i32, %output_buffer: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %c2 = index.constant 2 : index
+  %c3 = index.constant 3 : index
+  %base = index.constant 0 : offset
+  %output = buffer.view %output_buffer[%base] : buffer -> view<4xi32>
+  view.store %v0, %output[%c0] : i32, view<4xi32>
+  view.store %v1, %output[%c1] : i32, view<4xi32>
+  view.store %v2, %output[%c2] : i32, view<4xi32>
+  view.store %v3, %output[%c3] : i32, view<4xi32>
+  kernel.return
+}

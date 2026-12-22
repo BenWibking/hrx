@@ -1,0 +1,28 @@
+// Sets each of 2^20 target elements to 3 * source + 1, so that repeating it
+// gives a value that shows how many steps ran. The target is written in reverse:
+// the first elements a step reads are the last ones the previous step wrote,
+// and starting early gives wrong results.
+kernel.def @advance() {
+  %unit = index.constant 1 : index
+  %count = index.constant 16384 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%count, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%source_buffer: buffer, %target_buffer: buffer) {
+  %id = kernel.workitem.id<x> : index
+  %group = kernel.workgroup.id<x> : index
+  %size = index.constant 64 : index
+  %start = index.mul %group, %size : index
+  %element = index.add %start, %id : index
+  %last = index.constant 1048575 : index
+  %mirrored = index.sub %last, %element : index
+  %base = index.constant 0 : offset
+  %source = buffer.view %source_buffer[%base] : buffer -> view<1048576xi32>
+  %target = buffer.view %target_buffer[%base] : buffer -> view<1048576xi32>
+  %three = scalar.constant 3 : i32
+  %one_i32 = scalar.constant 1 : i32
+  %value = view.load %source[%element] : view<1048576xi32> -> i32
+  %product = scalar.muli %value, %three : i32
+  %next = scalar.addi %product, %one_i32 : i32
+  view.store %next, %target[%mirrored] : i32, view<1048576xi32>
+  kernel.return
+}

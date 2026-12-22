@@ -1,0 +1,16 @@
+kernel.def @write_dispatch_params() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%output_buffer: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %c2 = index.constant 2 : index
+  %base = index.constant 0 : offset
+  %output = buffer.view %output_buffer[%base] : buffer -> view<3xi32>
+  %x = scalar.constant 4 : i32
+  %yz = scalar.constant 1 : i32
+  view.store %x, %output[%c0] : i32, view<3xi32>
+  view.store %yz, %output[%c1] : i32, view<3xi32>
+  view.store %yz, %output[%c2] : i32, view<3xi32>
+  kernel.return
+}

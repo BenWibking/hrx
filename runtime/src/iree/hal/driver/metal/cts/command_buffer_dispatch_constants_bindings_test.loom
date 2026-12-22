@@ -1,0 +1,29 @@
+kernel.def @scale_and_offset() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%scale: i32, %offset: i32, %input_buffer: buffer, %output_buffer: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %c2 = index.constant 2 : index
+  %c3 = index.constant 3 : index
+  %base = index.constant 0 : offset
+  %input = buffer.view %input_buffer[%base] : buffer -> view<4xi32>
+  %output = buffer.view %output_buffer[%base] : buffer -> view<4xi32>
+  %v0 = view.load %input[%c0] : view<4xi32> -> i32
+  %v1 = view.load %input[%c1] : view<4xi32> -> i32
+  %v2 = view.load %input[%c2] : view<4xi32> -> i32
+  %v3 = view.load %input[%c3] : view<4xi32> -> i32
+  %s0 = scalar.muli %v0, %scale : i32
+  %s1 = scalar.muli %v1, %scale : i32
+  %s2 = scalar.muli %v2, %scale : i32
+  %s3 = scalar.muli %v3, %scale : i32
+  %r0 = scalar.addi %s0, %offset : i32
+  %r1 = scalar.addi %s1, %offset : i32
+  %r2 = scalar.addi %s2, %offset : i32
+  %r3 = scalar.addi %s3, %offset : i32
+  view.store %r0, %output[%c0] : i32, view<4xi32>
+  view.store %r1, %output[%c1] : i32, view<4xi32>
+  view.store %r2, %output[%c2] : i32, view<4xi32>
+  view.store %r3, %output[%c3] : i32, view<4xi32>
+  kernel.return
+}
