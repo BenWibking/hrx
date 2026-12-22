@@ -450,6 +450,62 @@ const loom::kernel::descriptor* host_entry() {
         self.assertEqual(self.device_code_objects(elf), [])
         self.assertIn("_Z9host_onlyi", elf.symbols())
 
+    def test_library_defines_functions_the_source_declares(self):
+        # A kernel calls a function that only a Loom module defines: here one
+        # that turns an address loaded from memory into a pointer.
+        library = """
+func.def public @test.resolve(%bits: i64, %bytes: i64) -> (buffer, index) {
+  %count = index.cast %bytes : i64 to index
+  %extent = index.assume %count [range(%count, 0, 1099511627776)] : index
+  %one = index.constant 1 : offset
+  %length = index.scale %extent, %one : index, offset -> offset
+  %raw = buffer.from_address<global> %bits, %length : i64 -> buffer
+  %zero = index.constant 0 : index
+  func.return %raw, %zero : buffer, index
+}
+"""
+        source = (
+            KERNEL_PRELUDE
+            + """
+[[loom::symbol("test.resolve")]]
+unsigned char* resolve(unsigned long long bits, long bytes);
+struct Stored {
+  const unsigned long long* table;
+  int n;
+  [[loom::inline]] void operator()() const {
+    int i = static_cast<int>(loom::kernel::workitem::id.x);
+    for (int j = 0; j < n; ++j) {
+      *resolve(table[j] + i, 1) = 1;
+    }
+  }
+};
+const loom::kernel::descriptor* stored() {
+  return &loom::kernel::kernel_ref<&run<Stored>>;
+}
+const loom::kernel::descriptor* body() {
+  return &loom::kernel::kernel_ref<&run<Body>>;
+}
+"""
+        )
+        stored_ref = "_ZN4loom6kernel10kernel_refIXadL_Z3runI6StoredEvT_EEEE"
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory) / "resolve.loom"
+            path.write_text(library)
+            option = f"--loom-library={path}"
+            elf, _, depfile = self.compile(source, option)
+            self.assertIn(str(path), depfile)
+            for symbol in (BODY_REF, stored_ref):
+                self.assertEqual(elf.descriptor(symbol)["flags"], 1)
+            # A function that no library defines fails the compile, whatever
+            # the drop policy.
+            for options in ((), (option, "--loom-drop-failed-kernels")):
+                path.write_text(library.replace("test.resolve", "test.other"))
+                _, stderr, _ = self.compile(source, *options, expect_success=False)
+                self.assertIn("test.resolve", stderr)
+            path.unlink()
+            _, stderr, _ = self.compile(source, option, expect_success=False)
+            self.assertIn("cannot read Loom library", stderr)
+
     def test_undefines_follow_every_definition(self):
         # -U removes a -D definition whatever the order, as in GCC, and a
         # predefined macro of the hosted profile.

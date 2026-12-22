@@ -21,6 +21,8 @@
 //      the Loom compiler compiles them for --loom-target. Kernels the importer
 //      or the device compiler rejects are dropped when the drop policy allows,
 //      and the unit is translated again without them (it is not reparsed).
+//      --loom-library modules are linked in before the compile, with the
+//      kernels as roots: they define functions the C++ source declares.
 //   3. Output: the device code object is embedded in the host module with an
 //      embedded_code_object record that tells a runtime how to load it. No
 //      static constructor registers or loads it: a runtime loads it when it
@@ -91,6 +93,8 @@
 #include "loomc/emit.h"
 #include "loomc/import/cxx.h"
 #include "loomc/iree.h"
+#include "loomc/link.h"
+#include "loomc/link_index.h"
 #include "loomc/module.h"
 #include "loomc/pass.h"
 #include "loomc/result.h"
@@ -136,6 +140,8 @@ struct Options {
   // Device options.
   std::string loom_target;
   std::string loom_format;
+  // Loom modules linked into the device module, as text or bytecode.
+  std::vector<std::string> loom_libraries;
   bool drop_failed_kernels = false;
   bool trim_kernel_arguments = false;
   bool stats = false;
@@ -180,6 +186,10 @@ void print_help() {
       "      device target, such as amdgpu:gfx90a\n"
       "  --loom-format=FORMAT\n"
       "      device artifact format (default amdgpu-hsaco for amdgpu)\n"
+      "  --loom-library=FILE\n"
+      "      link the Loom module in FILE (text or bytecode) into the device\n"
+      "      code; it defines functions that the C++ source only declares,\n"
+      "      with [[loom::symbol(\"name\")]]. Repeat for several modules\n"
       "  --loom-drop-failed-kernels\n"
       "      drop kernels that the importer or the device compiler\n"
       "      rejects and keep the rest; their descriptors stay unavailable\n"
@@ -302,6 +312,8 @@ Options parse_options(int argc, char** argv) {
       options.loom_target = std::string(arg.substr(14));
     } else if (starts_with(arg, "--loom-format=")) {
       options.loom_format = std::string(arg.substr(14));
+    } else if (starts_with(arg, "--loom-library=")) {
+      options.loom_libraries.push_back(std::string(arg.substr(15)));
     } else if (arg == "--loom-drop-failed-kernels") {
       options.drop_failed_kernels = true;
     } else if (arg == "--loom-trim-kernel-arguments") {
@@ -375,6 +387,10 @@ using Result = Handle<loomc_result_t, loomc_result_release>;
 using Unit = Handle<loomc_cxx_unit_t, loomc_cxx_unit_release>;
 using Compiler = Handle<loomc_compiler_t, loomc_compiler_release>;
 using PassProgram = Handle<loomc_pass_program_t, loomc_pass_program_release>;
+using LinkIndexBuilder =
+    Handle<loomc_link_index_builder_t, loomc_link_index_builder_free>;
+using LinkIndex = Handle<loomc_link_index_t, loomc_link_index_release>;
+using Linker = Handle<loomc_linker_t, loomc_linker_release>;
 using TargetProfile =
     Handle<loomc_target_profile_t, loomc_target_profile_release>;
 
@@ -748,6 +764,9 @@ class Driver {
                             std::string& bytecode_out, bool& has_kernels);
   bool compile_device_module(const std::string& bytecode,
                              std::vector<std::string>& rejected);
+  // Links the --loom-library modules into |module|, which |context| holds.
+  void link_libraries(loomc_context_t* context, loomc_workspace_t* workspace,
+                      Module& module);
   void read_argument_layouts(const loomc_result_t* result);
   void read_export_ordinals();
   [[noreturn]] void device_failure(std::string_view stage,
@@ -950,6 +969,11 @@ void Driver::write_dependency_file() {
   std::vector<std::string> dependencies = {options_.source};
   std::unordered_set<std::string> seen(dependencies.begin(),
                                        dependencies.end());
+  for (const auto& library : options_.loom_libraries) {
+    if (seen.insert(library).second) {
+      dependencies.push_back(library);
+    }
+  }
   for (const auto& [file, system] : unit.preprocessor()->includedFiles()) {
     if (options_.dependency_skip_system && system) {
       continue;
@@ -1168,6 +1192,114 @@ bool Driver::import_device_module(const std::vector<std::string>& excluded,
   return true;
 }
 
+void Driver::link_libraries(loomc_context_t* context,
+                            loomc_workspace_t* workspace, Module& module) {
+  const loomc_allocator_t allocator = loomc_allocator_system();
+  std::string log;
+  // The kernels are the roots: the linker keeps what they reach.
+  loomc_module_function_query_options_t query = {};
+  query.type = LOOMC_STRUCTURE_TYPE_MODULE_FUNCTION_QUERY_OPTIONS;
+  query.structure_size = sizeof(query);
+  query.kind = LOOMC_MODULE_FUNCTION_KIND_KERNEL;
+  loomc_host_size_t count = 0;
+  loomc_result_t* raw_result = nullptr;
+  check(loomc_module_query_functions(module.get(), &query, allocator, 0,
+                                     nullptr, &count, &raw_result),
+        "counting the device kernels");
+  Result result(raw_result);
+  if (!print_result(result.get(), log)) {
+    device_failure("device link", log);
+  }
+  std::vector<loomc_module_function_t> kernels(count);
+  raw_result = nullptr;
+  check(loomc_module_query_functions(module.get(), &query, allocator, count,
+                                     kernels.data(), &count, &raw_result),
+        "listing the device kernels");
+  result.reset(raw_result);
+  if (!print_result(result.get(), log)) {
+    device_failure("device link", log);
+  }
+  std::vector<loomc_string_view_t> roots;
+  for (const auto& kernel : kernels) {
+    roots.push_back(kernel.symbol_name);
+  }
+
+  loomc_link_index_builder_t* raw_builder = nullptr;
+  check(loomc_link_index_builder_allocate(context, nullptr, allocator,
+                                          &raw_builder),
+        "indexing the Loom libraries");
+  LinkIndexBuilder builder(raw_builder);
+  for (const auto& path : options_.loom_libraries) {
+    const auto contents = read_file(path);
+    if (!contents) {
+      std::fprintf(stderr, "%s: error: cannot read Loom library '%s'\n",
+                   kTool.data(), path.c_str());
+      throw Failure{};
+    }
+    loomc_source_options_t source_options = {};
+    source_options.type = LOOMC_STRUCTURE_TYPE_SOURCE_OPTIONS;
+    source_options.structure_size = sizeof(source_options);
+    source_options.identifier = loomc_make_cstring_view(path.c_str());
+    source_options.contents =
+        loomc_make_byte_span(contents->data(), contents->size());
+    source_options.storage = LOOMC_SOURCE_STORAGE_COPY;
+    source_options.format = std::filesystem::path(path).extension() == ".loombc"
+                                ? LOOMC_SOURCE_FORMAT_BYTECODE
+                                : LOOMC_SOURCE_FORMAT_TEXT;
+    loomc_source_t* raw_source = nullptr;
+    check(loomc_source_create(&source_options, allocator, &raw_source),
+          "reading a Loom library");
+    Source source(raw_source);
+    loomc_link_index_source_options_t index_options = {};
+    index_options.provider_name = loomc_make_cstring_view(path.c_str());
+    index_options.role = LOOMC_LINK_PROVIDER_ROLE_LIBRARY;
+    check(loomc_link_index_builder_add_source(builder.get(), source.get(),
+                                              &index_options, nullptr),
+          "indexing a Loom library");
+  }
+  loomc_link_index_t* raw_index = nullptr;
+  raw_result = nullptr;
+  check(loomc_link_index_builder_finish(builder.get(), &raw_index, &raw_result),
+        "indexing the Loom libraries");
+  LinkIndex index(raw_index);
+  result.reset(raw_result);
+  if (!print_result(result.get(), log) || !index) {
+    device_failure("device link", log);
+  }
+
+  loomc_linker_t* raw_linker = nullptr;
+  check(loomc_linker_create(context, nullptr, allocator, &raw_linker),
+        "creating the device linker");
+  Linker linker(raw_linker);
+  loomc_link_module_provider_t input = {};
+  input.module = module.get();
+  input.provider_name = loomc_make_cstring_view(options_.source.c_str());
+  input.role = LOOMC_LINK_PROVIDER_ROLE_INPUT;
+  loomc_link_options_t link_options = {};
+  link_options.type = LOOMC_STRUCTURE_TYPE_LINK_OPTIONS;
+  link_options.structure_size = sizeof(link_options);
+  link_options.link_index = index.get();
+  link_options.mode = LOOMC_LINK_MODE_LINK;
+  // The device compiler reports a function that no library defines, as it does
+  // without libraries.
+  link_options.flags = LOOMC_LINK_FLAG_ALLOW_UNRESOLVED_SYMBOLS;
+  link_options.root_symbols = roots.data();
+  link_options.root_symbol_count = roots.size();
+  link_options.module_providers = &input;
+  link_options.module_provider_count = 1;
+  loomc_module_t* raw_module = nullptr;
+  raw_result = nullptr;
+  check(loomc_link_module(linker.get(), workspace, &link_options, &raw_module,
+                          &raw_result),
+        "linking the Loom libraries");
+  Module linked(raw_module);
+  result.reset(raw_result);
+  if (!print_result(result.get(), log) || !linked) {
+    device_failure("device link", log);
+  }
+  module = std::move(linked);
+}
+
 bool Driver::compile_device_module(const std::string& bytecode,
                                    std::vector<std::string>& rejected) {
   auto start = Clock::now();
@@ -1206,6 +1338,9 @@ bool Driver::compile_device_module(const std::string& bytecode,
   if (!print_result(result.get(), log) || !module) {
     device_failure("device compile", log);
     return false;
+  }
+  if (!options_.loom_libraries.empty()) {
+    link_libraries(context.get(), workspace.get(), module);
   }
   loomc_target_profile_t* raw_profile = nullptr;
   check(loomc_target_profile_select(
