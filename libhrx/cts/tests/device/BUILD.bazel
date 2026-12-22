@@ -13,6 +13,14 @@ package(
     licenses = ["notice"],  # Apache 2.0
 )
 
+# Also run on Metal.
+exports_files(
+    [
+        "device_test.cpp",
+    ],
+    visibility = ["//libhrx/cts/tests/metal:__pkg__"],
+)
+
 hrx_cts_test(
     name = "device",
     srcs = ["device_test.cpp"],

@@ -114,11 +114,21 @@ HRX_DEPS = [
         "//runtime/src/iree/hal/driver/amd/registration",
     ],
     "//conditions:default": [],
+}) + iree_select({
+    "//runtime/config/hal:driver_metal": [
+        "//runtime/src/iree/hal/driver/metal/registration",
+    ],
+    "//conditions:default": [],
 })
 
 HRX_DRIVER_COPTS = iree_select({
     "//runtime/config/hal:driver_amd": [
         "-DHRX_HAS_IREE_AMD_DRIVER",
+    ],
+    "//conditions:default": [],
+}) + iree_select({
+    "//runtime/config/hal:driver_metal": [
+        "-DHRX_HAS_IREE_METAL_DRIVER",
     ],
     "//conditions:default": [],
 })

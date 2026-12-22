@@ -1,6 +1,13 @@
 // Copyright 2026 The HRX Authors
 // SPDX-License-Identifier: Apache-2.0
 
+#if defined(HRX_CTS_METAL)
+// The registry of Metal test kernels also serves GTest suites. Keep Catch's
+// assertion names.
+#define GTEST_DONT_DEFINE_FAIL 1
+#define GTEST_DONT_DEFINE_SUCCEED 1
+#endif
+
 #include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
@@ -11,10 +18,31 @@
 #include <string>
 
 #include "hrx_test_fixture.hpp"
+#if defined(HRX_CTS_METAL)
+#include "metal_test_data.hpp"
+#else
 #include "libhrx/cts/core/amdgpu_executable_test_data.hpp"
+#endif
 
 namespace {
 
+#if defined(HRX_CTS_METAL)
+constexpr const char kTargetFamily[] = "air";
+
+hrx_cts::MetalTestImage FindTestImage(const std::string& architecture) {
+  return hrx_cts::FindMetalTestImage(architecture, "hrx_executable",
+                                     "executable_kernels.bin");
+}
+#else
+constexpr const char kTargetFamily[] = "amdgpu";
+
+hrx_cts::AmdgpuExecutableTestImage FindTestImage(
+    const std::string& architecture) {
+  return hrx_cts::FindAmdgpuExecutableTestImage(architecture);
+}
+#endif
+
+#if !defined(HRX_CTS_METAL)
 // Kernels defined by libhrx/cts/tests/executable/executable_kernels.c, the
 // source compiled into the HSACO this test loads. Nothing else in that source
 // becomes an export, so these names are the loaded executable's whole export
@@ -31,6 +59,7 @@ constexpr const char* kFixtureKernelNames[] = {
     "hrx_probe_stream_overlap",
     "hrx_transform_nested_pointers",
 };
+#endif  // !HRX_CTS_METAL
 
 std::string gpu_architecture(hrx_device_t device) {
   std::array<char, 64> arch = {};
@@ -45,8 +74,7 @@ class GraphVisibilityTest : public HrxTestFixture {
     if (!is_gpu()) {
       SKIP("Native executable dispatch is GPU-only");
     }
-    const auto hsaco =
-        hrx_cts::FindAmdgpuExecutableTestImage(gpu_architecture(device_));
+    const auto hsaco = FindTestImage(gpu_architecture(device_));
     if (!hsaco.file) {
       SKIP("No build-time HSACO test asset for this GPU");
     }
@@ -54,7 +82,7 @@ class GraphVisibilityTest : public HrxTestFixture {
         device_, HRX_QUEUE_ROLE_DISPATCH | HRX_QUEUE_ROLE_TRANSFER);
     hrx_executable_target_info_t target_info = {};
     REQUIRE_OK(hrx().queue_select_executable_target(
-        queue, {.data = "amdgpu", .size = sizeof("amdgpu") - 1},
+        queue, {.data = kTargetFamily, .size = sizeof(kTargetFamily) - 1},
         HRX_EXECUTABLE_TARGET_KIND_FLAG_EXACT, &target_info));
     const hrx_executable_load_options_t load_options = {
         .flags = HRX_EXECUTABLE_LOAD_FLAG_ALLOW_OPTIMIZATION,
@@ -110,12 +138,16 @@ class GraphVisibilityTest : public HrxTestFixture {
     hrx_queue_family_info_t family;
     REQUIRE_OK(
         hrx().device_query_queue_family(device_, family_ordinal, &family));
-    if (family.maximum_queue_count == family.provisioned_queue_count) {
-      SKIP("compute queue family does not support acquiring another queue");
-    }
     hrx_queue_t queue = nullptr;
-    REQUIRE_OK(AcquireQueueWaitingForRetirement(device_, family_ordinal,
-                                                nullptr, &queue));
+    if (family.maximum_queue_count > family.provisioned_queue_count) {
+      REQUIRE_OK(AcquireQueueWaitingForRetirement(device_, family_ordinal,
+                                                  nullptr, &queue));
+    } else if (family.provisioned_queue_count > 1) {
+      queue = hrx().device_get_queue(device_, family_ordinal, 1);
+      hrx().queue_retain(queue);
+    } else {
+      SKIP("compute queue family has no other queue");
+    }
     hrx_status_t status = hrx().stream_create(queue, 0, &other_stream_);
     hrx().queue_release(queue);
     REQUIRE_OK(status);
@@ -192,6 +224,9 @@ class GraphVisibilityTest : public HrxTestFixture {
 
 }  // namespace
 
+// Exercises the native argument layout, exact partial workgroups and
+// cooperative launches of AMD GPUs.
+#if !defined(HRX_CTS_METAL)
 TEST_CASE_METHOD(HrxTestFixture, "executable_load_lookup_dispatch") {
   if (!is_gpu()) {
     SUCCEED("Native executable dispatch is GPU-only");
@@ -216,7 +251,7 @@ TEST_CASE_METHOD(HrxTestFixture, "executable_load_lookup_dispatch") {
       device_, HRX_QUEUE_ROLE_DISPATCH | HRX_QUEUE_ROLE_TRANSFER);
   hrx_executable_target_info_t target_info = {};
   REQUIRE_OK(hrx().queue_select_executable_target(
-      queue, {.data = "amdgpu", .size = sizeof("amdgpu") - 1},
+      queue, {.data = kTargetFamily, .size = sizeof(kTargetFamily) - 1},
       HRX_EXECUTABLE_TARGET_KIND_FLAG_EXACT, &target_info));
   const hrx_executable_load_options_t load_options = {
       .flags = HRX_EXECUTABLE_LOAD_FLAG_ALLOW_OPTIMIZATION,
@@ -647,6 +682,7 @@ TEST_CASE_METHOD(HrxTestFixture, "executable_load_lookup_dispatch") {
   hrx().stream_release(stream);
   hrx().executable_release(executable);
 }
+#endif  // !HRX_CTS_METAL
 
 TEST_CASE_METHOD(GraphVisibilityTest,
                  "graph_kernel_acquires_coherent_host_input") {
@@ -887,8 +923,7 @@ TEST_CASE_METHOD(HrxTestFixture,
   if (!is_gpu()) {
     SKIP("Native executable dispatch is GPU-only");
   }
-  const auto hsaco =
-      hrx_cts::FindAmdgpuExecutableTestImage(gpu_architecture(device_));
+  const auto hsaco = FindTestImage(gpu_architecture(device_));
   if (!hsaco.file) {
     SKIP("No build-time HSACO test asset for this GPU");
   }
@@ -898,7 +933,7 @@ TEST_CASE_METHOD(HrxTestFixture,
       device_, HRX_QUEUE_ROLE_DISPATCH | HRX_QUEUE_ROLE_TRANSFER);
   hrx_executable_target_info_t target_info = {};
   REQUIRE_OK(hrx().queue_select_executable_target(
-      queue, {.data = "amdgpu", .size = sizeof("amdgpu") - 1},
+      queue, {.data = kTargetFamily, .size = sizeof(kTargetFamily) - 1},
       HRX_EXECUTABLE_TARGET_KIND_FLAG_EXACT, &target_info));
   const hrx_executable_load_options_t load_options = {
       .flags = HRX_EXECUTABLE_LOAD_FLAG_ALLOW_OPTIMIZATION,

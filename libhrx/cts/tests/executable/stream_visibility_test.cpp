@@ -15,8 +15,12 @@
 
 #include "hrx_test_fixture.hpp"
 #include "iree/hal/cts/util/registry.h"
+#if defined(HRX_CTS_METAL)
+#include "metal_test_data.hpp"
+#else
 #include "iree/hal/driver/amd/gpu/cts/testdata.h"
 #include "iree/hal/driver/amd/gpu/target/identity.h"
+#endif
 
 namespace {
 
@@ -36,6 +40,14 @@ class StreamVisibilityTest : public HrxTestFixture {
     REQUIRE_OK(
         hrx().device_get_property(device_, HRX_DEVICE_PROPERTY_ARCHITECTURE,
                                   architecture.data(), architecture.size()));
+#if defined(HRX_CTS_METAL)
+    const char* family = "air";
+    const auto image = hrx_cts::FindMetalTestImage(
+        architecture.data(), "hrx_dependent_chain", "dependent_chain.bin");
+    REQUIRE(image.file);
+    const iree_const_byte_span_t data =
+        iree_make_const_byte_span(image.file->data, image.file->size);
+#else
     iree_hal_amd_gpu_target_identity_t identity;
     iree_status_t status = iree_hal_amd_gpu_target_identity_parse_artifact_key(
         iree_make_cstring_view(architecture.data()), &identity);
@@ -50,11 +62,13 @@ class StreamVisibilityTest : public HrxTestFixture {
         iree::hal::amd::gpu::cts::SelectExecutableTarget(images, identity);
     REQUIRE(image != nullptr);
     const auto data = image->data_fn(IREE_SV("dependent_chain.bin"));
+    const char* family = image->family;
+#endif
     hrx_queue_t queue = FindProvisionedQueue(
         device_, HRX_QUEUE_ROLE_DISPATCH | HRX_QUEUE_ROLE_TRANSFER);
     hrx_executable_target_info_t target_info = {};
     REQUIRE_OK(hrx().queue_select_executable_target(
-        queue, {.data = image->family, .size = std::strlen(image->family)},
+        queue, {.data = family, .size = std::strlen(family)},
         HRX_EXECUTABLE_TARGET_KIND_FLAG_EXACT, &target_info));
     const hrx_executable_load_options_t load_options = {
         .flags = HRX_EXECUTABLE_LOAD_FLAG_ALLOW_OPTIMIZATION,
@@ -194,12 +208,16 @@ class StreamVisibilityTest : public HrxTestFixture {
         hrx().queue_get_family_ordinal(hrx().stream_get_queue(streams_[0]));
     hrx_queue_family_info_t family;
     REQUIRE_OK(hrx().device_query_queue_family(device_, ordinal, &family));
-    if (family.maximum_queue_count == family.provisioned_queue_count) {
-      SKIP("selected family cannot acquire an independent consumer queue");
-    }
     hrx_queue_t queue = nullptr;
-    REQUIRE_OK(
-        AcquireQueueWaitingForRetirement(device_, ordinal, nullptr, &queue));
+    if (family.maximum_queue_count > family.provisioned_queue_count) {
+      REQUIRE_OK(
+          AcquireQueueWaitingForRetirement(device_, ordinal, nullptr, &queue));
+    } else if (family.provisioned_queue_count > 1) {
+      queue = hrx().device_get_queue(device_, ordinal, 1);
+      hrx().queue_retain(queue);
+    } else {
+      SKIP("selected family has no independent consumer queue");
+    }
     const hrx_status_t status = hrx().stream_create(queue, 0, &streams_[1]);
     hrx().queue_release(queue);
     REQUIRE_OK(status);

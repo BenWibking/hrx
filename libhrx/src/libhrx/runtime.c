@@ -18,6 +18,9 @@
 #ifdef HRX_HAS_IREE_AMD_DRIVER
 #include "iree/hal/driver/amd/registration/driver_module.h"
 #endif
+#ifdef HRX_HAS_IREE_METAL_DRIVER
+#include "iree/hal/driver/metal/registration/driver_module.h"
+#endif
 // KFD retains its original render-file identity across device generations.
 // Native connections and their code remain process-owned; execution services
 // belong to individual runtimes and groups.
@@ -446,6 +449,11 @@ static iree_status_t hrx_initialize_gpu_driver_registry(void) {
 #ifdef HRX_HAS_IREE_AMD_DRIVER
   if (iree_status_is_ok(status)) {
     status = iree_hal_amd_driver_module_register(registry);
+  }
+#endif
+#ifdef HRX_HAS_IREE_METAL_DRIVER
+  if (iree_status_is_ok(status)) {
+    status = iree_hal_metal_driver_module_register(registry);
   }
 #endif
 #if defined(HRX_BUILDING_SHARED)

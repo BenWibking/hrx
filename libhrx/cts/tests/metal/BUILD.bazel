@@ -1,0 +1,110 @@
+# Copyright 2026 The HRX Authors
+#
+# Licensed under the Apache License v2.0 with LLVM Exceptions.
+# See https://llvm.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# The conformance suites on the Metal driver. See docs/design/metal-libhrx.md
+# for what is excluded and why.
+
+# bazel-to-cmake: skip
+
+load("//build_tools/bazel:test_resources.bzl", "GPU_DEVICE_RESOURCE_GROUP")
+load("//libhrx/build_tools/bazel:cts.bzl", "hrx_cts_test")
+load("//loom/build_tools/bazel:build_defs.bzl", "loom_config_compatible_with")
+load("//loom/build_tools/bazel:defs.bzl", "loom_kernel_binary")
+load("//runtime/build_tools/bazel:hal_cts.bzl", "iree_runtime_hal_cts_testdata")
+
+package(
+    default_visibility = ["//visibility:private"],
+    features = ["layering_check"],
+    licenses = ["notice"],  # Apache 2.0
+)
+
+_COMPATIBLE_WITH = select({
+    "//runtime/config/hal:driver_metal": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+_KERNELS_COMPATIBLE_WITH = _COMPATIBLE_WITH + loom_config_compatible_with([
+    "//loom/config/emit:air_metallib",
+])
+
+# Makes the harness look for "gpu:0" among Metal devices.
+_ENV = {"HRX_GPU_DRIVER": "metal"}
+
+[
+    hrx_cts_test(
+        name = name + "_metal",
+        srcs = ["//libhrx/cts/tests/{0}:{0}_test.cpp".format(name)],
+        args = ["--hrx-device=gpu:0"] + extra_args,
+        env = _ENV,
+        resource_group = GPU_DEVICE_RESOURCE_GROUP,
+        target_compatible_with = _COMPATIBLE_WITH,
+    )
+    for name, extra_args in {
+        "device": [],
+        "lifecycle": [],
+        "memory": [],
+        "queue_ops": [],
+        "refcount": [],
+        "semaphore": [],
+        # The Metal driver has no queue timestamps.
+        "stream": ["'~Events time completed queue work'"],
+        "stream_ops": [],
+        "transfer": [],
+    }.items()
+]
+
+[
+    loom_kernel_binary(
+        name = name + "_apple7",
+        testonly = True,
+        srcs = [source],
+        out = name + ".bin",
+        target = "//runtime/src/iree/hal/driver/metal/cts:apple7",
+        target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+    )
+    for name, source in {
+        "dependent_chain": "//libhrx/cts/tests/executable:dependent_chain.loom",
+        "executable_kernels": "executable_kernels.loom",
+    }.items()
+]
+
+[
+    iree_runtime_hal_cts_testdata(
+        name = name + "_testdata",
+        srcs = [":" + name + "_apple7"],
+        backend_names = [collection],
+        target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+        target_family = "air",
+        target_key = "apple7",
+        target_name = "apple7",
+    )
+    for name, collection in {
+        "dependent_chain": "hrx_dependent_chain",
+        "executable_kernels": "hrx_executable",
+    }.items()
+]
+
+[
+    hrx_cts_test(
+        name = name + "_metal",
+        srcs = ["//libhrx/cts/tests/executable:{}_test.cpp".format(name)],
+        args = ["--hrx-device=gpu:0"],
+        defines = ["HRX_CTS_METAL"],
+        env = _ENV,
+        resource_group = GPU_DEVICE_RESOURCE_GROUP,
+        target_compatible_with = _KERNELS_COMPATIBLE_WITH,
+        deps = [
+            testdata,
+            "//libhrx/cts/core:metal_test_data",
+            "//runtime/src/iree/base",
+            "//runtime/src/iree/hal/cts/util:registry",
+        ],
+    )
+    for name, testdata in {
+        "executable": ":executable_kernels_testdata",
+        "stream_visibility": ":dependent_chain_testdata",
+    }.items()
+]

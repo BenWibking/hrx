@@ -1,0 +1,29 @@
+// The kernels of executable_kernels.c that its graph tests use, for targets that
+// the C source does not support.
+
+kernel.def export("hrx_transform_padded_parameters") @hrx_transform_padded_parameters() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%bias: i16, %input_buffer: buffer, %scale: i32, %output_buffer: buffer) {
+  %origin = index.constant 0 : offset
+  %first = index.constant 0 : index
+  %input = buffer.view %input_buffer[%origin] : buffer -> view<1xi32>
+  %output = buffer.view %output_buffer[%origin] : buffer -> view<1xi32>
+  %value = view.load %input[%first] : view<1xi32> -> i32
+  %product = scalar.muli %value, %scale : i32
+  %wide_bias = scalar.extui %bias : i16 to i32
+  %result = scalar.addi %product, %wide_bias : i32
+  view.store %result, %output[%first] : i32, view<1xi32>
+  kernel.return
+}
+
+kernel.def export("hrx_store_output") @hrx_store_output() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%output_buffer: buffer, %value: i32) {
+  %origin = index.constant 0 : offset
+  %first = index.constant 0 : index
+  %output = buffer.view %output_buffer[%origin] : buffer -> view<1xi32>
+  view.store %value, %output[%first] : i32, view<1xi32>
+  kernel.return
+}

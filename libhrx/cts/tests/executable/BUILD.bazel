@@ -23,6 +23,16 @@ package(
     licenses = ["notice"],  # Apache 2.0
 )
 
+# Also run on Metal.
+exports_files(
+    [
+        "dependent_chain.loom",
+        "executable_test.cpp",
+        "stream_visibility_test.cpp",
+    ],
+    visibility = ["//libhrx/cts/tests/metal:__pkg__"],
+)
+
 _AMDGPU_CTS_COMPATIBILITY = select(AMDGPU_CTS_COMPATIBILITY_CONDITIONS)
 
 _LOOM_CTS_COMPATIBILITY = _AMDGPU_CTS_COMPATIBILITY + loom_config_compatible_with([

@@ -31,7 +31,7 @@ TEST_CASE_METHOD(HrxTestFixture,
   char arch[64] = {0};
   REQUIRE_OK(hrx().device_get_property(
       device_, HRX_DEVICE_PROPERTY_ARCHITECTURE, arch, sizeof(arch)));
-  REQUIRE(strncmp(arch, "gfx", 3) == 0);
+  REQUIRE((strncmp(arch, "gfx", 3) == 0 || strncmp(arch, "apple", 5) == 0));
 }
 
 TEST_CASE_METHOD(HrxTestFixture, "GPU device reports total memory",

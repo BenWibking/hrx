@@ -88,6 +88,7 @@ namespace; exact native HRX URIs select their driver directly:
 |-------|----------------|
 | `amdgpu` | Default: native AMD GPU HAL, with RDNA and CDNA enumeration |
 | `rdna` / `cdna` | Native AMD GPU HAL, restricted to that architecture family |
+| `metal` | Apple GPUs. Select it with the targets in `tests/metal`; HIP is not available |
 
 The native AMD GPU driver must be compiled into the library. Compatibility
 visibility variables are processed before the frontend creates its device group.

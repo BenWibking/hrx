@@ -50,6 +50,13 @@ hrx_cc_library(
     textual_hdrs = ["//build_tools/amdgpu:identity_catalog.inl"],
 )
 
+hrx_cc_library(
+    name = "metal_test_data",
+    testonly = True,
+    hdrs = ["metal_test_data.hpp"],
+    deps = ["//runtime/src/iree/hal/cts/util:registry"],
+)
+
 exports_files(
     [
         "amdgpu_executable_test_data.hpp",
