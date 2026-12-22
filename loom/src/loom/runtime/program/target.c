@@ -23,6 +23,8 @@ static const struct {
 } loom_runtime_target_formats[] = {
     {IREE_SVL("amdgpu"), IREE_SVL(""), IREE_SVL("amdgpu-hsaco"),
      LOOMC_TARGET_CONTROL_FLOW_LOWERING_CFG},
+    {IREE_SVL("air"), IREE_SVL(""), IREE_SVL("metallib"),
+     LOOMC_TARGET_CONTROL_FLOW_LOWERING_STRUCTURED_LOW},
     {IREE_SVL("spirv"), IREE_SVL("vulkan1.3+bda"), IREE_SVL("spirv"),
      LOOMC_TARGET_CONTROL_FLOW_LOWERING_STRUCTURED_LOW},
     {IREE_SVL("cpu"), IREE_SVL("x86_64"), IREE_SVL("x86-hal"),

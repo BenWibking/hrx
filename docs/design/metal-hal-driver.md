@@ -2,8 +2,9 @@
 
 **Status:** all six steps are implemented. The driver loads executables,
 manages memory, and runs dispatches, transfers, host calls, command buffers and
-file transfers. `loom-run`, `loom-test` and `loom-benchmark` accept
-`--device=metal`; `loom-serve` does not.
+file transfers. `loom-run`, `loom-test`, `loom-benchmark` and
+`loom-serve` accept `--device=metal`. `loom-serve` also needs
+`--pool_backing=fixed`.
 **Date:** 2026-12-22, against `ca2bea57ff` plus the uncommitted AIR backend.
 **Parent:** [A native AIR backend for Loom](loom-air-backend.md), milestone 5.
 
@@ -358,11 +359,11 @@ does not link. The queue suites were run clean against Homebrew LLVM's runtime.
 
 | Result | Scenarios |
 | --- | --- |
-| Pass | 604 |
+| Pass | 649 |
 | Differ from the reference | 18 |
-| Rejected by the compiler with a diagnostic | 540 |
+| Rejected by the compiler with a diagnostic | 495 |
 
-The 558 that do not pass are expected failures in `xfails.bzl`, each with its
+The 513 that do not pass are expected failures in `xfails.bzl`, each with its
 diagnostic and a reason, so one that starts to pass fails the test. Of the 18:
 
 - 15 depend on subnormal `f32` values, which Apple GPUs flush.
@@ -370,7 +371,7 @@ diagnostic and a reason, so one that starts to pass fails the test. Of the 18:
 - 1 accesses `f32` at a 2-byte aligned address, which Loom does not allow and
   Apple GPUs round down.
 
-The rejections are mostly `f64`, `f16`, `bf16` and 8-bit float types, atomics
+The rejections are mostly `f64`, `bf16` and 8-bit float types, `f16` arithmetic, atomics
 other than 32-bit ones, and explicit control flow graphs.
 
 The run found errors that CNS had not: narrow shuffles ignored their cluster,

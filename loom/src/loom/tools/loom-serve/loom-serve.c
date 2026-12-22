@@ -16,6 +16,9 @@
 #ifndef LOOM_SERVE_CONFIG_HAVE_AMDGPU
 #define LOOM_SERVE_CONFIG_HAVE_AMDGPU 0
 #endif  // LOOM_SERVE_CONFIG_HAVE_AMDGPU
+#ifndef LOOM_SERVE_CONFIG_HAVE_AIR
+#define LOOM_SERVE_CONFIG_HAVE_AIR 0
+#endif  // LOOM_SERVE_CONFIG_HAVE_AIR
 #ifndef LOOM_SERVE_CONFIG_HAVE_SPIRV
 #define LOOM_SERVE_CONFIG_HAVE_SPIRV 0
 #endif  // LOOM_SERVE_CONFIG_HAVE_SPIRV
@@ -25,7 +28,8 @@
 
 #define LOOM_SERVE_CONFIG_HAVE_ANY_TARGET                         \
   (LOOM_SERVE_CONFIG_HAVE_X86 || LOOM_SERVE_CONFIG_HAVE_AMDGPU || \
-   LOOM_SERVE_CONFIG_HAVE_SPIRV || LOOM_SERVE_CONFIG_HAVE_XDNA)
+   LOOM_SERVE_CONFIG_HAVE_AIR || LOOM_SERVE_CONFIG_HAVE_SPIRV ||  \
+   LOOM_SERVE_CONFIG_HAVE_XDNA)
 
 #if LOOM_SERVE_CONFIG_HAVE_X86
 #include "loomc/target/cpu/iree_hal.h"
@@ -33,6 +37,9 @@
 #if LOOM_SERVE_CONFIG_HAVE_AMDGPU
 #include "loomc/target/amdgpu/iree_hal.h"
 #endif  // LOOM_SERVE_CONFIG_HAVE_AMDGPU
+#if LOOM_SERVE_CONFIG_HAVE_AIR
+#include "loomc/target/air/iree_hal.h"
+#endif  // LOOM_SERVE_CONFIG_HAVE_AIR
 #if LOOM_SERVE_CONFIG_HAVE_SPIRV
 #include "loomc/target/spirv/iree_hal.h"
 #endif  // LOOM_SERVE_CONFIG_HAVE_SPIRV
@@ -51,6 +58,9 @@ int main(int argc, char** argv) {
 #if LOOM_SERVE_CONFIG_HAVE_AMDGPU
       loomc_amdgpu_iree_hal_target_provider(),
 #endif  // LOOM_SERVE_CONFIG_HAVE_AMDGPU
+#if LOOM_SERVE_CONFIG_HAVE_AIR
+      loomc_air_iree_hal_target_provider(),
+#endif  // LOOM_SERVE_CONFIG_HAVE_AIR
 #if LOOM_SERVE_CONFIG_HAVE_SPIRV
       loomc_spirv_iree_hal_target_provider(),
 #endif  // LOOM_SERVE_CONFIG_HAVE_SPIRV

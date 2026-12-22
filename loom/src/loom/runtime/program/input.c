@@ -407,7 +407,7 @@ static iree_status_t loom_runtime_input_module_start(
     if (ordinal >= buffers.count) {
       return iree_make_status(IREE_STATUS_OUT_OF_RANGE,
                               "buffer index %" PRIu64
-                              " is outside a selection of %" PRIu64,
+                              " is outside a selection of %" PRIhsz,
                               ordinal, buffers.count);
     }
     iree_vm_ref_t buffer =
