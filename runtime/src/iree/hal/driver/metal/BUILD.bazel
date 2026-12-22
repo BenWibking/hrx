@@ -1,0 +1,104 @@
+# Copyright 2026 The IREE Authors
+#
+# Licensed under the Apache License v2.0 with LLVM Exceptions.
+# See https://llvm.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Metal HAL driver.
+
+# This package is Bazel-only because the repository's CMake build does not
+# support Objective-C targets.
+# bazel-to-cmake: skip
+
+load("@rules_cc//cc:objc_library.bzl", "objc_library")
+load("//runtime/build_tools/bazel:cc.bzl", "iree_runtime_cc_library")
+load("//runtime/build_tools/bazel:cc_test.bzl", "iree_runtime_cc_test")
+
+package(
+    default_visibility = ["//visibility:public"],
+    features = ["layering_check"],
+    licenses = ["notice"],  # Apache 2.0
+)
+
+objc_library(
+    name = "native",
+    srcs = ["native.m"],
+    hdrs = ["native.h"],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        "//runtime/src/iree/base",
+        "@iree_macos_toolchain//:CoreGraphics",
+        "@iree_macos_toolchain//:Foundation",
+        "@iree_macos_toolchain//:Metal",
+    ],
+)
+
+iree_runtime_cc_library(
+    name = "schedule",
+    srcs = ["schedule.c"],
+    hdrs = ["schedule.h"],
+    deps = [
+        "//runtime/src/iree/base",
+    ],
+)
+
+iree_runtime_cc_test(
+    name = "schedule_test",
+    srcs = ["schedule_test.cc"],
+    deps = [
+        ":schedule",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/testing:gtest",
+        "//runtime/src/iree/testing:gtest_main",
+    ],
+)
+
+iree_runtime_cc_library(
+    name = "metal",
+    srcs = [
+        "allocation.c",
+        "allocation.h",
+        "allocator.c",
+        "allocator.h",
+        "buffer.c",
+        "buffer.h",
+        "command_buffer.c",
+        "command_buffer.h",
+        "device.c",
+        "device.h",
+        "dispatch.c",
+        "dispatch.h",
+        "driver.c",
+        "executable.c",
+        "executable.h",
+        "memory.c",
+        "memory.h",
+        "queue.c",
+        "queue.h",
+        "transfer.c",
+        "transfer.h",
+        "transient_buffer.c",
+        "transient_buffer.h",
+    ],
+    hdrs = ["driver.h"],
+    deps = [
+        ":native",
+        ":schedule",
+        "//runtime/src/iree/async",
+        "//runtime/src/iree/async/util:proactor_pool",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/base/internal",
+        "//runtime/src/iree/base/internal:arena",
+        "//runtime/src/iree/base/threading",
+        "//runtime/src/iree/hal",
+        "//runtime/src/iree/hal/driver/metal/image",
+        "//runtime/src/iree/hal/memory:passthrough_pool",
+        "//runtime/src/iree/hal/memory:slab_provider",
+        "//runtime/src/iree/hal/memory:tracing",
+        "//runtime/src/iree/hal/utils:device_spec_builder",
+        "//runtime/src/iree/hal/utils:file_transfer",
+        "//runtime/src/iree/hal/utils:files",
+        "//runtime/src/iree/hal/utils:host_semaphore",
+        "//runtime/src/iree/hal/utils:resource_set",
+    ],
+)

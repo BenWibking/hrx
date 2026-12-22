@@ -31,8 +31,10 @@ load(
     "HAL_AMD",
     "HAL_AMD_GPU",
     "HAL_AMD_XDNA",
+    "HAL_METAL",
     "HAL_VULKAN",
     "HAL_WEBGPU",
+    "METAL_DEVICE_RESOURCE",
     "WEBGPU_DEVICE_RESOURCE",
 )
 
@@ -87,6 +89,20 @@ PACKAGE_POLICIES = [
             "runtime/src/iree/hal/driver/amd/gpu/queue/pm4/umq",
         ],
         build_requirements = [HAL_AMD_GPU, LIBAMDF],
+    ),
+    # The image format is not listed: compilers use it without the driver.
+    package_policy(
+        packages = [
+            "runtime/src/iree/hal/driver/metal",
+            "runtime/src/iree/hal/driver/metal/registration",
+        ],
+        build_requirements = [HAL_METAL],
+    ),
+    package_policy(
+        packages = ["runtime/src/iree/hal/driver/metal/cts"],
+        build_requirements = [HAL_METAL],
+        run_requirements = [METAL_DEVICE_RESOURCE],
+        resource_group = GPU_DEVICE_RESOURCE_GROUP,
     ),
     package_policy(
         packages = ["runtime/src/iree/hal/driver/vulkan/..."],

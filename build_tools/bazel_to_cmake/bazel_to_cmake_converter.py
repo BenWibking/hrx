@@ -69,6 +69,7 @@ _COMPILER_CMAKE_OPTIONS = {
 }
 
 _RUNTIME_HAL_DRIVER_CMAKE_OPTIONS = {
+    "//runtime/config/hal:driver_metal": "IREE_HAL_DRIVER_METAL",
     "//runtime/config/hal:driver_task": "IREE_HAL_DRIVER_TASK",
     "//runtime/config/hal:driver_vulkan": "IREE_HAL_DRIVER_VULKAN",
     "//runtime/config/hal:driver_webgpu": "IREE_HAL_DRIVER_WEBGPU",

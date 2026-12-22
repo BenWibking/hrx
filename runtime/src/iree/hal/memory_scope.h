@@ -223,6 +223,8 @@ typedef enum iree_hal_memory_backend_type_e {
   IREE_HAL_MEMORY_BACKEND_IO = 4,
   IREE_HAL_MEMORY_BACKEND_REMOTE = 5,
   IREE_HAL_MEMORY_BACKEND_WEBGPU = 6,
+  // Metal GPU shared memory.
+  IREE_HAL_MEMORY_BACKEND_METAL = 7,
 } iree_hal_memory_backend_type_t;
 
 // Immutable site facts. An excluded site has zero usage and no binding slots.
