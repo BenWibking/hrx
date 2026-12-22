@@ -22,6 +22,8 @@ from loom.dialect.scalar import comparison as scalar_comparison
 from loom.dialect.scalar import conversion as scalar_conversion
 from loom.dialect.vector import ALL_VECTOR_OPS
 from loom.dialect.vector import defs as vector
+from loom.dialect.view import ALL_VIEW_OPS
+from loom.dialect.view import defs as view
 from loom.dsl import ANY, PURE, EncodingOperandSummaryDef, Op, Operand
 from loom.scalar_type import ScalarTypeKind
 from loom.target.contracts import (
@@ -147,6 +149,26 @@ def test_compile_lower_rule_set_compiles_enum_set_guard() -> None:
     assert len(compiled.guards) == 1
     assert compiled.guards[0].kind == GuardKind.ENUM_ATTR_IN
     assert compiled.guards[0].u64 == (1 << 0) | (1 << 9)
+
+
+def test_enum_attr_set_guard_indexes_attrs_after_instance_flags() -> None:
+    # Instance flags precede the ordering but are not stored as an attribute.
+    table = ContractFragment(
+        name="test.enum-attr-in-after-flags",
+        descriptor_set=TEST_LOW_CORE_DESCRIPTOR_SET,
+        cases=[
+            RecipeRule(
+                source_op=view.view_atomic_cmpxchg,
+                guards=(Guard.enum_attr_in("failure_ordering", ("acquire",)),),
+            )
+        ],
+    )
+
+    compiled = compile_lower_rule_set(table, dialect_ops={"view": ALL_VIEW_OPS})
+
+    assert len(compiled.guards) == 1
+    assert compiled.guards[0].attr_index == 1
+    assert compiled.guards[0].u64 == 1 << 1
 
 
 def test_compile_lower_rule_set_compiles_low_value_representation_guard() -> None:

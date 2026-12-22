@@ -77,6 +77,7 @@ iree_py_test(
         "//loom/py/loom/dialect/cfg",
         "//loom/py/loom/dialect/scalar",
         "//loom/py/loom/dialect/vector",
+        "//loom/py/loom/dialect/view",
         "//loom/py/loom/target/test:descriptors",
     ],
 )
