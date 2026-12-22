@@ -110,7 +110,7 @@ constexpr std::string_view kTool = "loom-cxx";
 // Itanium mangling prefix of loom::kernel::kernel_ref<...> variables.
 constexpr std::string_view kKernelRefPrefix = "_ZN4loom6kernel10kernel_ref";
 // Rounds of compile-rejection exclusion before a device pass gives up.
-constexpr int kMaxDeviceRounds = 5;
+constexpr int kMaxDeviceRounds = 64;
 // loom::kernel::descriptor_version in loomcxx/kernel_ref.h.
 constexpr uint32_t kDescriptorVersion = 3;
 // KernelLaunchLeaf::kind of a device pointer passed as a buffer binding.
