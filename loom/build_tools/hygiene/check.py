@@ -26,7 +26,7 @@ _CHECK_RECORD_PATTERN = re.compile(r"^\s*check\.(case|scenario)(?:\s|$)")
 _TARGET_DECLARATION_PATTERN = re.compile(r"^\s*[A-Za-z_][A-Za-z0-9_.]*\.target<")
 _TARGET_SPECIALIZATION_PATTERN = re.compile(r"\btarget\(\s*@")
 _TARGET_PATH_COMPONENT_PATTERN = re.compile(
-    r"^(amd|amdgpu|arm|cdna[0-9]*|cuda|gfx[0-9][a-z0-9]*|"
+    r"^(air|amd|amdgpu|arm|cdna[0-9]*|cuda|gfx[0-9][a-z0-9]*|"
     r"aie[0-9][a-z0-9]*|metal|nvidia|rdna[0-9]*|riscv|spirv|vm|"
     r"vulkan|wasm|x86|xdna)(?:[_-]|$)",
     re.IGNORECASE,

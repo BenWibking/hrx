@@ -1,0 +1,124 @@
+# Copyright 2026 The IREE Authors
+#
+# Licensed under the Apache License v2.0 with LLVM Exceptions.
+# See https://llvm.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Execution tests require a physical Mac with a Metal 4 device. CMake does not
+# support Objective-C targets.
+# bazel-to-cmake: skip
+
+load("@rules_cc//cc:objc_library.bzl", "objc_library")
+load("//build_tools/embed_data:build_defs.bzl", "iree_c_embed_data")
+load(
+    "//loom/build_tools/bazel:build_defs.bzl",
+    "loom_cc_test",
+    "loom_config_compatible_with",
+    "loom_generated_file",
+)
+load("//loom/build_tools/bazel:defs.bzl", "loom_test")
+load("//loom/target/air:execution_profiles.bzl", "AIR_METAL_HARDWARE_PROFILE")
+
+package(
+    default_visibility = ["//visibility:private"],
+    licenses = ["notice"],  # Apache 2.0
+)
+
+objc_library(
+    name = "metal_host",
+    testonly = True,
+    srcs = ["metal_host.m"],
+    hdrs = ["metal_host.h"],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        "//runtime/src/iree/base",
+        "@iree_macos_toolchain//:CoreGraphics",
+        "@iree_macos_toolchain//:Foundation",
+        "@iree_macos_toolchain//:Metal",
+    ],
+)
+
+loom_cc_test(
+    name = "builder_execution_test",
+    srcs = ["builder_execution_test.cc"],
+    tags = ["manual"],
+    target_compatible_with = ["@platforms//os:macos"],
+    deps = [
+        ":metal_host",
+        "//loom/src/loom/target/emit/air:metallib_writer",
+        "//loom/src/loom/target/emit/air:module_builder",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/base/internal:arena",
+        "//runtime/src/iree/testing:gtest",
+        "//runtime/src/iree/testing:gtest_main",
+    ],
+)
+
+loom_test(
+    name = "apple_compiler_test",
+    srcs = ["apple_compiler.loom"],
+    execution_profiles = [AIR_METAL_HARDWARE_PROFILE],
+)
+
+_AIR_COMPILE_COMPATIBLE_WITH = loom_config_compatible_with([
+    "//loom/config/emit:air_metallib",
+])
+
+_KERNEL_MODULES = [
+    "arguments",
+    "atomics",
+    "convergence",
+    "memory_and_loops",
+    "scalar_operations",
+    "subgroup_operations",
+]
+
+[
+    loom_generated_file(
+        name = module + "_binary",
+        testonly = True,
+        args = [
+            "$(location " + module + ".loom)",
+            "--target=air:apple7",
+        ],
+        generator = "//loom/src/loom/tools/loom-compile:loom-compile",
+        inputs = [module + ".loom"],
+        output = module + ".metallib",
+        output_flag = "--output=",
+        target_compatible_with = _AIR_COMPILE_COMPATIBLE_WITH,
+    )
+    for module in _KERNEL_MODULES
+]
+
+[
+    iree_c_embed_data(
+        name = module + "_metallib",
+        testonly = True,
+        srcs = [":" + module + "_binary"],
+        c_file_output = module + "_metallib.c",
+        h_file_output = module + "_metallib.h",
+        identifier = "loom_air_" + module,
+        target_compatible_with = _AIR_COMPILE_COMPATIBLE_WITH,
+    )
+    for module in _KERNEL_MODULES
+]
+
+loom_cc_test(
+    name = "kernel_execution_test",
+    srcs = ["kernel_execution_test.cc"],
+    tags = ["manual"],
+    target_compatible_with = _AIR_COMPILE_COMPATIBLE_WITH + ["@platforms//os:macos"],
+    deps = [
+        ":arguments_metallib",
+        ":atomics_metallib",
+        ":convergence_metallib",
+        ":memory_and_loops_metallib",
+        ":metal_host",
+        ":scalar_operations_metallib",
+        ":subgroup_operations_metallib",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/hal/driver/metal/image",
+        "//runtime/src/iree/testing:gtest",
+        "//runtime/src/iree/testing:gtest_main",
+    ],
+)

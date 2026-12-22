@@ -47,6 +47,12 @@ DESCRIPTOR_SET_REGISTRATIONS = (
         symbol_name="VM_CORE_DESCRIPTOR_SET",
     ),
     DescriptorSetRegistration(
+        key="air.core",
+        module_name="loom.target.arch.air.descriptors",
+        symbol_name="AIR_CORE_DESCRIPTOR_SET",
+        aliases=("air_core",),
+    ),
+    DescriptorSetRegistration(
         key="wasm.core.simd128",
         module_name="loom.target.arch.wasm.descriptors",
         symbol_name="WASM_CORE_SIMD128_DESCRIPTOR_SET",

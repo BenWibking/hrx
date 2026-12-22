@@ -1,0 +1,105 @@
+# Copyright 2026 The IREE Authors
+#
+# Licensed under the Apache License v2.0 with LLVM Exceptions.
+# See https://llvm.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+load(
+    "//loom/build_tools/bazel:build_defs.bzl",
+    "loom_cc_library",
+)
+
+package(
+    default_visibility = ["//visibility:private"],
+    features = ["layering_check"],
+    licenses = ["notice"],  # Apache 2.0
+)
+
+#===------------------------------------------------------------------------===#
+# AIR emission
+#===------------------------------------------------------------------------===#
+
+loom_cc_library(
+    name = "bitstream_writer",
+    srcs = ["bitstream_writer.c"],
+    hdrs = ["bitstream_writer.h"],
+    deps = ["//runtime/src/iree/base"],
+)
+
+loom_cc_library(
+    name = "module_builder",
+    srcs = ["module_builder.c"],
+    hdrs = ["module_builder.h"],
+    visibility = ["//loom/target/air/test:__pkg__"],
+    deps = [
+        ":bitstream_writer",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/base/internal",
+        "//runtime/src/iree/base/internal:arena",
+    ],
+)
+
+loom_cc_library(
+    name = "metallib_writer",
+    srcs = ["metallib_writer.c"],
+    hdrs = ["metallib_writer.h"],
+    visibility = ["//loom/target/air/test:__pkg__"],
+    deps = [
+        ":module_builder",
+        "//loom/src/loom/util:digest",
+        "//runtime/src/iree/base",
+    ],
+)
+
+loom_cc_library(
+    name = "function_emitter",
+    srcs = ["function_emitter.c"],
+    hdrs = ["function_emitter.h"],
+    deps = [
+        ":module_builder",
+        "//loom/src/loom/codegen/low:descriptors",
+        "//loom/src/loom/codegen/low:function",
+        "//loom/src/loom/codegen/low:representation_binding",
+        "//loom/src/loom/codegen/low:storage_layout",
+        "//loom/src/loom/error:emitter",
+        "//loom/src/loom/ir",
+        "//loom/src/loom/ops:op_defs",
+        "//loom/src/loom/ops/low",
+        "//loom/src/loom/target:artifact_diagnostics",
+        "//loom/src/loom/target:registers",
+        "//loom/src/loom/target/arch/air/descriptors",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/base/internal:arena",
+        "//runtime/src/iree/hal/driver/metal/image",
+    ],
+)
+
+loom_cc_library(
+    name = "module_compiler",
+    srcs = ["module_compiler.c"],
+    hdrs = ["module_compiler.h"],
+    visibility = [
+        "//loom/binding/c/target/air:__pkg__",
+        "//loom/src/loom/target/configured:__pkg__",
+        "//loom/target/air/test:__pkg__",
+    ],
+    deps = [
+        ":function_emitter",
+        ":metallib_writer",
+        ":module_builder",
+        "//loom/src/loom/codegen/low:target_binding",
+        "//loom/src/loom/error:emitter",
+        "//loom/src/loom/ir",
+        "//loom/src/loom/ops:op_defs",
+        "//loom/src/loom/ops/low",
+        "//loom/src/loom/target:artifact_diagnostics",
+        "//loom/src/loom/target:function_version",
+        "//loom/src/loom/target:provider",
+        "//loom/src/loom/target/arch/air:provider",
+        "//loom/src/loom/target/arch/air/descriptors",
+        "//loom/src/loom/target/arch/air/ops",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/base/internal:arena",
+        "//runtime/src/iree/hal/driver/metal/image",
+    ],
+)

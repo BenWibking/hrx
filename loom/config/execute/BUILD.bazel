@@ -31,6 +31,15 @@ iree_string_list_flag(
 ]
 
 selects.config_setting_group(
+    name = "air_metal_hal",
+    match_all = [
+        ":iree_hal",
+        "//runtime/config/hal:driver_metal",
+        "//loom/config/emit:air_metallib",
+    ],
+)
+
+selects.config_setting_group(
     name = "amdgpu_hal",
     match_all = [
         ":iree_hal",

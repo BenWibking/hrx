@@ -31,6 +31,8 @@ class SourceMemoryOperation(Enum):
     LOAD = "load"
     STORE = "store"
     PREFETCH = "prefetch"
+    ATOMIC_LOAD = "atomic_load"
+    ATOMIC_STORE = "atomic_store"
     ATOMIC_REDUCE = "atomic_reduce"
     ATOMIC_RMW = "atomic_rmw"
     ATOMIC_CMPXCHG = "atomic_cmpxchg"

@@ -15,6 +15,9 @@
 #include "loomc/iree.h"
 #include "loomc/target/configured.h"
 
+#ifndef LOOM_BENCHMARK_HAVE_AIR
+#define LOOM_BENCHMARK_HAVE_AIR 0
+#endif  // LOOM_BENCHMARK_HAVE_AIR
 #ifndef LOOM_BENCHMARK_HAVE_AMDGPU
 #define LOOM_BENCHMARK_HAVE_AMDGPU 0
 #endif  // LOOM_BENCHMARK_HAVE_AMDGPU
@@ -31,10 +34,14 @@
 #define LOOM_BENCHMARK_HAVE_VM 0
 #endif  // LOOM_BENCHMARK_HAVE_VM
 
-#define LOOM_BENCHMARK_HAVE_ANY_DEVICE_PROVIDER               \
-  (LOOM_BENCHMARK_HAVE_AMDGPU || LOOM_BENCHMARK_HAVE_SPIRV || \
-   LOOM_BENCHMARK_HAVE_TASK || LOOM_BENCHMARK_HAVE_XDNA)
+#define LOOM_BENCHMARK_HAVE_ANY_DEVICE_PROVIDER             \
+  (LOOM_BENCHMARK_HAVE_AIR || LOOM_BENCHMARK_HAVE_AMDGPU || \
+   LOOM_BENCHMARK_HAVE_SPIRV || LOOM_BENCHMARK_HAVE_TASK || \
+   LOOM_BENCHMARK_HAVE_XDNA)
 
+#if LOOM_BENCHMARK_HAVE_AIR
+#include "loomc/target/air/iree_hal.h"
+#endif  // LOOM_BENCHMARK_HAVE_AIR
 #if LOOM_BENCHMARK_HAVE_AMDGPU
 #include "loom/tooling/target/amdgpu/testbench_requirements.h"
 #include "loomc/target/amdgpu/iree_hal.h"
@@ -123,6 +130,12 @@ int main(int argc, char** argv) {
   }
 #if LOOM_BENCHMARK_HAVE_ANY_DEVICE_PROVIDER
   const loom_run_hal_target_route_t hal_target_routes[] = {
+#if LOOM_BENCHMARK_HAVE_AIR
+      {
+          .driver_name = IREE_SV("metal"),
+          .provider = loomc_air_iree_hal_target_provider(),
+      },
+#endif  // LOOM_BENCHMARK_HAVE_AIR
 #if LOOM_BENCHMARK_HAVE_AMDGPU
       {
           .driver_name = IREE_SV("amdgpu"),

@@ -12,6 +12,9 @@
 #include "loom/tools/loom-run/main.h"
 #include "loomc/target/configured.h"
 
+#ifndef LOOM_RUN_HAVE_AIR
+#define LOOM_RUN_HAVE_AIR 0
+#endif  // LOOM_RUN_HAVE_AIR
 #ifndef LOOM_RUN_HAVE_AMDGPU
 #define LOOM_RUN_HAVE_AMDGPU 0
 #endif  // LOOM_RUN_HAVE_AMDGPU
@@ -22,9 +25,13 @@
 #define LOOM_RUN_HAVE_TASK 0
 #endif  // LOOM_RUN_HAVE_TASK
 
-#define LOOM_RUN_HAVE_ANY_PROVIDER \
-  (LOOM_RUN_HAVE_AMDGPU || LOOM_RUN_HAVE_SPIRV || LOOM_RUN_HAVE_TASK)
+#define LOOM_RUN_HAVE_ANY_PROVIDER                                     \
+  (LOOM_RUN_HAVE_AIR || LOOM_RUN_HAVE_AMDGPU || LOOM_RUN_HAVE_SPIRV || \
+   LOOM_RUN_HAVE_TASK)
 
+#if LOOM_RUN_HAVE_AIR
+#include "loomc/target/air/iree_hal.h"
+#endif  // LOOM_RUN_HAVE_AIR
 #if LOOM_RUN_HAVE_AMDGPU
 #include "loomc/target/amdgpu/iree_hal.h"
 #endif  // LOOM_RUN_HAVE_AMDGPU
@@ -36,11 +43,15 @@
 #endif  // LOOM_RUN_HAVE_TASK
 
 #if LOOM_RUN_HAVE_ANY_PROVIDER
-static const loomc_iree_hal_target_provider_t* kLoomRunTargetProviders[3];
+static const loomc_iree_hal_target_provider_t* kLoomRunTargetProviders[4];
 #endif  // LOOM_RUN_HAVE_ANY_PROVIDER
 
 int main(int argc, char** argv) {
   iree_host_size_t target_provider_count = 0;
+#if LOOM_RUN_HAVE_AIR
+  kLoomRunTargetProviders[target_provider_count++] =
+      loomc_air_iree_hal_target_provider();
+#endif  // LOOM_RUN_HAVE_AIR
 #if LOOM_RUN_HAVE_AMDGPU
   kLoomRunTargetProviders[target_provider_count++] =
       loomc_amdgpu_iree_hal_target_provider();

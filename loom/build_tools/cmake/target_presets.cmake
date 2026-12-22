@@ -6,6 +6,7 @@
 set(_LOOM_CAPABILITY_ARCHITECTURES
   "aie2p"
   "aie4"
+  "air"
   "amdgpu"
   "spirv"
   "vm"
@@ -14,6 +15,7 @@ set(_LOOM_CAPABILITY_ARCHITECTURES
 )
 set(_LOOM_CAPABILITY_ARTIFACT_FORMATS
   "elf"
+  "metallib"
   "spirv"
   "vm"
   "wasm"
@@ -31,6 +33,7 @@ set(_LOOM_TARGET_PRESET_KEYS
   "AMD"
   "SPIRV"
   "WASM"
+  "AIR"
   "DEFAULT"
   "ALL"
 )
@@ -42,6 +45,7 @@ set(_LOOM_TARGET_FAMILY_PRESET_KEYS
   "AMD"
   "SPIRV"
   "WASM"
+  "AIR"
   "ALL"
 )
 
@@ -150,8 +154,23 @@ set(_LOOM_TARGET_PRESET_WASM_EXECUTION
   "wasm_host"
 )
 
+set(_LOOM_TARGET_PRESET_AIR_OPTION "LOOM_TARGET_ALL_AIR")
+set(_LOOM_TARGET_PRESET_AIR_DESCRIPTION "Build Loom Apple AIR and supporting VM capabilities.")
+set(_LOOM_TARGET_PRESET_AIR_ARCHITECTURES
+  "air"
+  "vm"
+)
+set(_LOOM_TARGET_PRESET_AIR_ARTIFACTS
+  "metallib"
+  "vm"
+)
+set(_LOOM_TARGET_PRESET_AIR_EXECUTION
+  "iree_hal"
+  "iree_vm"
+)
+
 set(_LOOM_TARGET_PRESET_DEFAULT_OPTION "LOOM_TARGET_DEFAULT")
-set(_LOOM_TARGET_PRESET_DEFAULT_DESCRIPTION "Build the ordinary non-WebAssembly Loom target set.")
+set(_LOOM_TARGET_PRESET_DEFAULT_DESCRIPTION "Build the ordinary non-WebAssembly, non-AIR Loom target set.")
 set(_LOOM_TARGET_PRESET_DEFAULT_ARCHITECTURES
   "aie2p"
   "aie4"
@@ -175,6 +194,7 @@ set(_LOOM_TARGET_PRESET_ALL_DESCRIPTION "Build every Loom target capability.")
 set(_LOOM_TARGET_PRESET_ALL_ARCHITECTURES
   "aie2p"
   "aie4"
+  "air"
   "amdgpu"
   "spirv"
   "vm"
@@ -183,6 +203,7 @@ set(_LOOM_TARGET_PRESET_ALL_ARCHITECTURES
 )
 set(_LOOM_TARGET_PRESET_ALL_ARTIFACTS
   "elf"
+  "metallib"
   "spirv"
   "vm"
   "wasm"

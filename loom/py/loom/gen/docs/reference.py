@@ -109,6 +109,7 @@ DIALECT_REFERENCE_SPECS = (
     DialectReferenceSpec("low", "target"),
     DialectReferenceSpec("aie2p", "target"),
     DialectReferenceSpec("aie4", "target"),
+    DialectReferenceSpec("air", "target"),
     DialectReferenceSpec("amdgpu", "target"),
     DialectReferenceSpec("spirv", "target"),
     DialectReferenceSpec("vm", "target"),

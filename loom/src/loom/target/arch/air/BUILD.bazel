@@ -1,0 +1,93 @@
+# Copyright 2026 The IREE Authors
+#
+# Licensed under the Apache License v2.0 with LLVM Exceptions.
+# See https://llvm.org/LICENSE.txt for license information.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+load(
+    "//loom/build_tools/bazel:build_defs.bzl",
+    "loom_cc_library",
+)
+
+package(
+    default_visibility = ["//visibility:private"],
+    features = ["layering_check"],
+    licenses = ["notice"],  # Apache 2.0
+)
+
+loom_cc_library(
+    name = "math_policy",
+    srcs = ["math_policy.c"],
+    hdrs = ["math_policy.h"],
+    deps = [
+        "//loom/src/loom/target:math_policy",
+        "//loom/src/loom/target/arch/air/descriptors:descriptors_ids",
+        "//runtime/src/iree/base",
+    ],
+)
+
+loom_cc_library(
+    name = "legalization",
+    srcs = ["legalization.c"],
+    hdrs = ["legalization.h"],
+    deps = [
+        "//loom/src/loom/ops/vector",
+        "//loom/src/loom/target:legalization",
+        "//loom/src/loom/target/arch/air/descriptors:descriptors_ids",
+        "//loom/src/loom/transforms/vector:to_scalar",
+        "//runtime/src/iree/base",
+    ],
+)
+
+loom_cc_library(
+    name = "low_verify",
+    srcs = ["low_verify.c"],
+    hdrs = ["low_verify.h"],
+    deps = [
+        "//loom/src/loom/codegen/low:diagnostics",
+        "//loom/src/loom/codegen/low:verify",
+        "//loom/src/loom/error:error_defs",
+        "//loom/src/loom/error:parameter",
+        "//loom/src/loom/ir",
+        "//loom/src/loom/ops/low",
+        "//loom/src/loom/target:registers",
+        "//loom/src/loom/target/arch/air/descriptors:descriptors_ids",
+        "//runtime/src/iree/base",
+        "//runtime/src/iree/base/internal:arena",
+    ],
+)
+
+loom_cc_library(
+    name = "ir_provider",
+    srcs = ["ir_provider.c"],
+    hdrs = ["ir_provider.h"],
+    visibility = ["//loom/src/loom/target/configured:__pkg__"],
+    deps = [
+        "//loom/src/loom/target:provider",
+        "//loom/src/loom/target/arch/air/descriptors:low_registry",
+        "//loom/src/loom/target/arch/air/ops",
+        "//runtime/src/iree/base",
+    ],
+)
+
+loom_cc_library(
+    name = "provider",
+    srcs = ["provider.c"],
+    hdrs = ["provider.h"],
+    visibility = [
+        "//loom/src/loom/target/configured:__pkg__",
+        "//loom/src/loom/target/emit/air:__pkg__",
+    ],
+    deps = [
+        ":legalization",
+        ":low_verify",
+        ":math_policy",
+        "//loom/src/loom/target:provider",
+        "//loom/src/loom/target/arch/air/descriptors:low_registry",
+        "//loom/src/loom/target/arch/air/lower",
+        "//loom/src/loom/target/arch/air/ops",
+        "//loom/src/loom/target/arch/air/records:target_records",
+        "//loom/src/loom/transforms/pipeline:workgroup",
+        "//runtime/src/iree/base",
+    ],
+)

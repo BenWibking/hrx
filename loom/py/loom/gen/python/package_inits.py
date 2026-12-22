@@ -42,6 +42,10 @@ PACKAGE_INITS = (
         "Target-family descriptor inputs.",
     ),
     PackageInit(
+        "loom/py/loom/target/arch/air/__init__.py",
+        "Apple AIR target-family descriptor and contract inputs.",
+    ),
+    PackageInit(
         "loom/py/loom/target/arch/amdgpu/__init__.py",
         "AMDGPU target-family descriptor and dialect inputs.",
     ),

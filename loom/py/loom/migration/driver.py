@@ -415,6 +415,7 @@ def default_migration_ops() -> tuple[Any, ...]:
     import loom
     from loom.dialect.config import ALL_CONFIG_OPS
     from loom.dialect.template import ALL_TEMPLATE_OPS
+    from loom.target.arch.air.dialect import ALL_AIR_OPS
     from loom.target.arch.amd.xdna.aie2p.dialect import ALL_AIE2P_OPS
     from loom.target.arch.amdgpu.dialect import ALL_AMDGPU_OPS
     from loom.target.arch.spirv.dialect import ALL_SPIRV_OPS
@@ -426,6 +427,7 @@ def default_migration_ops() -> tuple[Any, ...]:
         *loom.default_ops(),
         *ALL_CONFIG_OPS,
         *ALL_TEMPLATE_OPS,
+        *ALL_AIR_OPS,
         *ALL_AIE2P_OPS,
         *ALL_AMDGPU_OPS,
         *ALL_SPIRV_OPS,

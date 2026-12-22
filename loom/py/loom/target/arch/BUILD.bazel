@@ -52,6 +52,7 @@ iree_py_test(
 iree_py_library(
     name = "dialects",
     deps = [
+        "//loom/py/loom/target/arch/air:dialect",
         "//loom/py/loom/target/arch/amd/xdna/aie2p:dialect",
         "//loom/py/loom/target/arch/amd/xdna/aie4:dialect",
         "//loom/py/loom/target/arch/amdgpu:dialect",
@@ -66,6 +67,7 @@ iree_py_library(
     name = "all_targets",
     deps = [
         ":dialects",
+        "//loom/py/loom/target/arch/air:descriptors",
         "//loom/py/loom/target/arch/amdgpu/descriptors",
         "//loom/py/loom/target/arch/cmd:descriptors",
         "//loom/py/loom/target/arch/spirv:descriptors",

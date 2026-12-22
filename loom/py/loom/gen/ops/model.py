@@ -290,6 +290,12 @@ def _load_spirv_generation() -> DialectGeneration:
     return DialectGeneration(spirv_ops, list(ALL_SPIRV_OPS), None, types=ALL_SPIRV_TYPES)
 
 
+def _load_air_generation() -> DialectGeneration:
+    from loom.target.arch.air.dialect import ALL_AIR_OPS, air_ops
+
+    return DialectGeneration(air_ops, list(ALL_AIR_OPS), None)
+
+
 def _load_wasm_generation() -> DialectGeneration:
     from loom.target.arch.wasm.dialect import ALL_WASM_OPS, wasm_ops
 
@@ -337,6 +343,7 @@ _DIALECT_GENERATION_LOADERS: tuple[tuple[str, DialectGenerationLoader], ...] = (
     ("aie4", _load_aie4_generation),
     ("x86", _load_x86_generation),
     ("spirv", _load_spirv_generation),
+    ("air", _load_air_generation),
     ("wasm", _load_wasm_generation),
     ("vm", _load_vm_generation),
 )

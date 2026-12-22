@@ -25,6 +25,16 @@ _VM_EXECUTION_COMPATIBLE_WITH = loom_config_compatible_with([
     "//loom/config/execute:vm_iree_vm",
 ])
 
+_AIR_METAL_TARGET_COPTS = iree_select({
+    "//loom/config/execute:air_metal_hal": ["-DLOOM_TEST_HAVE_AIR=1"],
+    "//conditions:default": [],
+})
+
+_AIR_METAL_TARGET_DEPS = iree_select({
+    "//loom/config/execute:air_metal_hal": ["//loom/binding/c/target/air:iree_hal"],
+    "//conditions:default": [],
+})
+
 _AMDGPU_TARGET_COPTS = iree_select({
     "//loom/config/execute:amdgpu_hal": [
         "-DLOOM_TEST_HAVE_AMDGPU=1",
@@ -92,6 +102,7 @@ _WASM_TARGET_DEPS = iree_select({
 })
 
 _LOOM_TEST_TARGET_COPTS = (
+    _AIR_METAL_TARGET_COPTS +
     _AMDGPU_TARGET_COPTS +
     _SPIRV_VULKAN_TARGET_COPTS +
     _XDNA_TARGET_COPTS +
@@ -104,6 +115,7 @@ _LOOM_TEST_TARGET_COPTS = (
 )
 
 _LOOM_TEST_TARGET_DEPS = (
+    _AIR_METAL_TARGET_DEPS +
     _AMDGPU_TARGET_DEPS +
     _SPIRV_VULKAN_TARGET_DEPS +
     _XDNA_TARGET_DEPS +

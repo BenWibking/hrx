@@ -48,7 +48,9 @@ _LOW_REPRESENTATION_BINDING_VISIBILITY = [
     "//loom/src/loom/target/arch/amd/xdna/aie2p:implementation",
     "//loom/src/loom/target/arch/amdgpu/hal:__pkg__",
     "//loom/src/loom/target/arch/cmd/lower:__pkg__",
+    "//loom/src/loom/target/arch/air:__pkg__",
     "//loom/src/loom/target/arch/wasm:__pkg__",
+    "//loom/src/loom/target/emit/air:__pkg__",
     "//loom/src/loom/target/emit/spirv:__pkg__",
     "//loom/src/loom/target/emit/wasm:__pkg__",
 ]

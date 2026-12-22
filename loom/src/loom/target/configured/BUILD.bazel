@@ -19,6 +19,12 @@ package(
 
 _CONFIGURED_TARGET_COPTS = (
     iree_select({
+        "//loom/config/arch:air": [
+            "-DLOOM_CONFIG_TARGET_HAVE_AIR=1",
+        ],
+        "//conditions:default": [],
+    }) +
+    iree_select({
         "//loom/config/arch:vm": ["-DLOOM_CONFIG_TARGET_HAVE_VM=1"],
         "//conditions:default": [],
     }) +
@@ -61,6 +67,12 @@ _CONFIGURED_TARGET_COPTS = (
 )
 
 _CONFIGURED_TARGET_DEPS = (
+    iree_select({
+        "//loom/config/arch:air": [
+            "//loom/src/loom/target/arch/air:provider",
+        ],
+        "//conditions:default": [],
+    }) +
     iree_select({
         "//loom/config/arch:vm": ["//loom/src/loom/target/arch/vm:provider"],
         "//conditions:default": [],
@@ -105,6 +117,12 @@ _CONFIGURED_TARGET_DEPS = (
 
 _CONFIGURED_IR_DEPS = (
     iree_select({
+        "//loom/config/arch:air": [
+            "//loom/src/loom/target/arch/air:ir_provider",
+        ],
+        "//conditions:default": [],
+    }) +
+    iree_select({
         "//loom/config/arch:vm": ["//loom/src/loom/target/arch/vm:ir_provider"],
         "//conditions:default": [],
     }) +
@@ -148,6 +166,12 @@ _CONFIGURED_IR_DEPS = (
 
 _CONFIGURED_COMPILER_COPTS = (
     iree_select({
+        "//loom/config/emit:air_metallib": [
+            "-DLOOM_CONFIG_COMPILER_HAVE_AIR=1",
+        ],
+        "//conditions:default": [],
+    }) +
+    iree_select({
         "//loom/config/emit:x86_elf": [
             "-DLOOM_CONFIG_COMPILER_HAVE_X86=1",
         ],
@@ -190,6 +214,12 @@ _CONFIGURED_COMPILER_COPTS = (
 )
 
 _CONFIGURED_COMPILER_DEPS = (
+    iree_select({
+        "//loom/config/emit:air_metallib": [
+            "//loom/src/loom/target/emit/air:module_compiler",
+        ],
+        "//conditions:default": [],
+    }) +
     iree_select({
         "//loom/config/emit:x86_elf": [
             "//loom/src/loom/target/emit/native/x86:elf_compiler_provider",

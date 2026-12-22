@@ -15,6 +15,7 @@ loom_target_set(
     name = "all",
     allow_empty = True,
     targets = [
+        "//loom/target/air:all",
         "//loom/target/amdgpu:all",
         "//loom/target/spirv:all",
         "//loom/target/vm:all",

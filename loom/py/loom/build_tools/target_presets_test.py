@@ -9,16 +9,16 @@ from __future__ import annotations
 from loom.build_tools import target_presets
 
 
-def test_default_is_the_non_wasm_subset_of_all() -> None:
+def test_default_omits_the_wasm_and_air_products() -> None:
     default = target_presets.resolve_presets(("default",))
     all_targets = target_presets.resolve_presets(("all",))
 
-    assert "wasm" not in default.architectures
-    assert "wasm" not in default.artifacts
-    assert "wasm_host" not in default.execution
-    assert set(all_targets.architectures).difference(default.architectures) == {"wasm"}
-    assert set(all_targets.artifacts).difference(default.artifacts) == {"wasm"}
-    assert set(all_targets.execution).difference(default.execution) == {"wasm_host"}
+    assert set(default.architectures) == set(all_targets.architectures) - {
+        "air",
+        "wasm",
+    }
+    assert set(default.artifacts) == set(all_targets.artifacts) - {"metallib", "wasm"}
+    assert set(default.execution) == set(all_targets.execution) - {"wasm_host"}
 
 
 def test_amd_is_the_union_of_gpu_and_npu() -> None:

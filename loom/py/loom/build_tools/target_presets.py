@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 ARCH_DEFINES = {
     "LOOM_ARCH_AIE2P": "aie2p",
     "LOOM_ARCH_AIE4": "aie4",
+    "LOOM_ARCH_AIR": "air",
     "LOOM_ARCH_AMDGPU": "amdgpu",
     "LOOM_ARCH_SPIRV": "spirv",
     "LOOM_ARCH_VM": "vm",
@@ -21,6 +22,7 @@ ARCH_DEFINES = {
 }
 EMIT_DEFINES = {
     "LOOM_EMIT_ELF": "elf",
+    "LOOM_EMIT_METALLIB": "metallib",
     "LOOM_EMIT_SPIRV": "spirv",
     "LOOM_EMIT_VM": "vm",
     "LOOM_EMIT_WASM": "wasm",
@@ -105,16 +107,23 @@ TARGET_PRESETS = (
         capabilities=TargetCapabilities(("wasm",), ("wasm",), ("wasm_host",)),
     ),
     TargetPreset(
+        key="air",
+        option="LOOM_TARGET_ALL_AIR",
+        description="Build Loom Apple AIR and supporting VM capabilities.",
+        includes=("vm",),
+        capabilities=TargetCapabilities(("air",), ("metallib",), ("iree_hal",)),
+    ),
+    TargetPreset(
         key="default",
         option="LOOM_TARGET_DEFAULT",
-        description="Build the ordinary non-WebAssembly Loom target set.",
+        description="Build the ordinary non-WebAssembly, non-AIR Loom target set.",
         includes=("cpu", "amd", "spirv"),
     ),
     TargetPreset(
         key="all",
         option="LOOM_TARGET_ALL",
         description="Build every Loom target capability.",
-        includes=("default", "wasm"),
+        includes=("default", "air", "wasm"),
     ),
 )
 

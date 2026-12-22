@@ -107,6 +107,7 @@ SnapshotCodegenFormat = EnumDef(
         EnumCase("low_native", 4, doc="Native low dialect code emission target."),
         EnumCase("wasm", 5, doc="WebAssembly module emission target."),
         EnumCase("vm", 6, doc="Portable VM bytecode emission target."),
+        EnumCase("air", 7, doc="Apple AIR emission target."),
     ],
     doc="Primary codegen representation emitted for a target snapshot.",
     c_type="loom_target_codegen_format_t",
@@ -122,6 +123,7 @@ _ARTIFACT_FORMAT_CASES = [
     EnumCase("spirv_binary", 4, doc="SPIR-V binary artifact."),
     EnumCase("wasm_binary", 6, doc="WebAssembly binary module artifact."),
     EnumCase("vm_binary", 9, doc="Portable VM bytecode module artifact."),
+    EnumCase("metallib", 10, doc="Apple Metal library artifact."),
 ]
 
 ArtifactFormatAttr = EnumDef(

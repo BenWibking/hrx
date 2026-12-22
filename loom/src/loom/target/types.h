@@ -32,6 +32,7 @@ typedef enum loom_target_codegen_format_e {
   LOOM_TARGET_CODEGEN_FORMAT_LOW_NATIVE = 4,
   LOOM_TARGET_CODEGEN_FORMAT_WASM = 5,
   LOOM_TARGET_CODEGEN_FORMAT_VM = 6,
+  LOOM_TARGET_CODEGEN_FORMAT_AIR = 7,
 } loom_target_codegen_format_e;
 
 typedef uint8_t loom_target_artifact_format_t;
@@ -43,6 +44,7 @@ typedef enum loom_target_artifact_format_e {
   LOOM_TARGET_ARTIFACT_FORMAT_SPIRV_BINARY = 4,
   LOOM_TARGET_ARTIFACT_FORMAT_WASM_BINARY = 6,
   LOOM_TARGET_ARTIFACT_FORMAT_VM_BINARY = 9,
+  LOOM_TARGET_ARTIFACT_FORMAT_METALLIB = 10,
 } loom_target_artifact_format_e;
 
 typedef uint8_t loom_target_abi_kind_t;
@@ -75,6 +77,8 @@ static inline iree_string_view_t loom_target_codegen_format_name(
       return IREE_SV("wasm");
     case LOOM_TARGET_CODEGEN_FORMAT_VM:
       return IREE_SV("vm");
+    case LOOM_TARGET_CODEGEN_FORMAT_AIR:
+      return IREE_SV("air");
     case LOOM_TARGET_CODEGEN_FORMAT_UNKNOWN:
       return IREE_SV("unknown");
   }
@@ -97,6 +101,8 @@ static inline iree_string_view_t loom_target_artifact_format_name(
       return IREE_SV("wasm_binary");
     case LOOM_TARGET_ARTIFACT_FORMAT_VM_BINARY:
       return IREE_SV("vm_binary");
+    case LOOM_TARGET_ARTIFACT_FORMAT_METALLIB:
+      return IREE_SV("metallib");
     case LOOM_TARGET_ARTIFACT_FORMAT_UNKNOWN:
       return IREE_SV("unknown");
   }

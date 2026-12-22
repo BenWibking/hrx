@@ -49,6 +49,14 @@ iree_string_list_flag(
     ]
 ]
 
+selects.config_setting_group(
+    name = "air_metallib",
+    match_all = [
+        "//loom/config/arch:air",
+        ":metallib",
+    ],
+)
+
 # Internal native-emission joins describe implementation reuse across artifact
 # providers. They are derived facts rather than user-configurable capabilities.
 selects.config_setting_group(

@@ -1,0 +1,71 @@
+// Exchanges values through workgroup memory and accumulates in private memory.
+kernel.def @storage() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%a_buffer: buffer, %out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %length = index.constant 256 : offset
+  %a = buffer.view %a_buffer[%base] : buffer -> view<64xi32>
+  %out = buffer.view %out_buffer[%base] : buffer -> view<2x64xi32>
+  %shared_buffer = buffer.alloca<workgroup> align(4) %length : buffer
+  %shared = buffer.view %shared_buffer[%base] : buffer -> view<64xi32>
+  %value = view.load %a[%x] : view<64xi32> -> i32
+  view.store %value, %shared[%x] : i32, view<64xi32>
+  kernel.barrier<workgroup> scope(workgroup) ordering(acq_rel)
+  %c63 = index.constant 63 : index
+  %mirror = index.sub %c63, %x : index
+  %exchanged = view.load %shared[%mirror] : view<64xi32> -> i32
+  %row0 = index.constant 0 : index
+  view.store %exchanged, %out[%row0, %x] : i32, view<2x64xi32>
+  %local_length = index.constant 32 : offset
+  %local_buffer = buffer.alloca<private> align(4) %local_length : buffer
+  %local = buffer.view %local_buffer[%base] : buffer -> view<8xi32>
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %i8 = index.constant 8 : index
+  %x32 = index.cast %x : index to i32
+  scf.for %i = [%i0 to %i8 step %i1] {
+    %i32 = index.cast %i : index to i32
+    %product = scalar.muli %i32, %x32 : i32
+    view.store %product, %local[%i] : i32, view<8xi32>
+  }
+  %initial = scalar.constant 0 : i32
+  %total = scf.for %i = [%i0 to %i8 step %i1](%partial = %initial : i32) -> (i32) {
+    %element = view.load %local[%i] : view<8xi32> -> i32
+    %next = scalar.addi %partial, %element : i32
+    scf.yield %next : i32
+  }
+  view.store %total, %out[%i1, %x] : i32, view<2x64xi32>
+  kernel.return
+}
+
+// Counts iterations between bounds that reach the ends of the index range.
+kernel.def @trip_count() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%lower_buffer: buffer, %upper_buffer: buffer, %step_buffer: buffer, %out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %lowers = buffer.view %lower_buffer[%base] : buffer -> view<64xi64>
+  %uppers = buffer.view %upper_buffer[%base] : buffer -> view<64xi64>
+  %steps = buffer.view %step_buffer[%base] : buffer -> view<64xi64>
+  %out = buffer.view %out_buffer[%base] : buffer -> view<64xi32>
+  %lower64 = view.load %lowers[%x] : view<64xi64> -> i64
+  %upper64 = view.load %uppers[%x] : view<64xi64> -> i64
+  %step64 = view.load %steps[%x] : view<64xi64> -> i64
+  %lower = index.cast %lower64 : i64 to index
+  %upper = index.cast %upper64 : i64 to index
+  %step_any = index.cast %step64 : i64 to index
+  %step = index.assume %step_any [range(%step_any, 1, 9223372036854775807)] : index
+  %initial = scalar.constant 0 : i32
+  %c1 = scalar.constant 1 : i32
+  %count = scf.for %i = [%lower to %upper step %step](%partial = %initial : i32) -> (i32) {
+    %next = scalar.addi %partial, %c1 : i32
+    scf.yield %next : i32
+  }
+  view.store %count, %out[%x] : i32, view<64xi32>
+  kernel.return
+}

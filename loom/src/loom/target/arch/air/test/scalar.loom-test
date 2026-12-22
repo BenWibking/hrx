@@ -1,0 +1,160 @@
+// RUN: emit source-low output=low control-flow=structured-low
+
+air.target<apple7> @target
+
+// Only facts carried by the source reach the instruction.
+func.def target(@target) @no_wrap_facts(%a: i32, %b: i32) -> (i32) {
+  %sum = scalar.addi<nsw> %a, %b : i32
+  %difference = scalar.subi<nuw> %sum, %b : i32
+  %product = scalar.muli %difference, %b : i32
+  func.return %product : i32
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @no_wrap_facts(%a: reg<air.i32>, %b: reg<air.i32>) -> (reg<air.i32>) asm {
+  %sum = add.i32 %a, %b {overflow = 1}
+  %difference = sub.i32 %sum, %b {overflow = 2}
+  %product = mul.i32 %difference, %b
+  return %product
+}
+
+// ====
+air.target<apple7> @target
+
+// Permissions belong to single instructions.
+func.def target(@target) @fast_math(%a: f32, %b: f32) -> (f32) {
+  %strict = scalar.mulf %a, %b : f32
+  %contracted = scalar.addf<nsz|contract> %strict, %b : f32
+  func.return %contracted : f32
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @fast_math(%a: reg<air.f32>, %b: reg<air.f32>) -> (reg<air.f32>) asm {
+  %strict = fmul.f32 %a, %b
+  %contracted = fadd.f32 %strict, %b {fastmath = 40}
+  return %contracted
+}
+
+// ====
+air.target<apple7> @target
+
+// Approximate library calls require permission.
+func.def target(@target) @approximation(%a: f32) -> (f32) {
+  %precise = scalar.sqrtf %a : f32
+  %fast = scalar.sqrtf<afn> %precise : f32
+  func.return %fast : f32
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @approximation(%a: reg<air.f32>) -> (reg<air.f32>) asm {
+  %precise = air.sqrt.f32 %a
+  %fast = air.fast_sqrt.f32 %precise
+  return %fast
+}
+
+// ====
+air.target<apple7> @target
+
+// A divisor of minus one is replaced, since LLVM leaves INT_MIN % -1 undefined.
+func.def target(@target) @signed_remainder(%a: i32, %b: i32) -> (i32) {
+  %result = scalar.remsi %a, %b : i32
+  func.return %result : i32
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @signed_remainder(%a: reg<air.i32>, %b: reg<air.i32>) -> (reg<air.i32>) asm {
+  %7 = const.i32 -1
+  %8 = const.i32 1
+  %9 = icmp.eq.i32 %b, %7
+  %10 = select.i32 %9, %8, %b
+  %result = srem.i32 %a, %10
+  return %result
+}
+
+// ====
+air.target<apple7> @target
+
+// The library function loses the sign of values rounded to zero.
+func.def target(@target) @round(%a: f32) -> (f32) {
+  %result = scalar.roundf %a : f32
+  func.return %result : f32
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @round(%a: reg<air.f32>) -> (reg<air.f32>) asm {
+  %5 = air.round.f32 %a
+  %6 = bitcast.f32.i32 %5
+  %7 = const.i32 2147483647
+  %8 = and.i32 %6, %7
+  %9 = bitcast.f32.i32 %a
+  %10 = const.i32 2147483648
+  %11 = and.i32 %9, %10
+  %12 = or.i32 %8, %11
+  %result = bitcast.i32.f32 %12
+  return %result
+}
+
+// ====
+air.target<apple7> @target
+
+// A right rotation is a left rotation by the negated amount.
+func.def target(@target) @rotate_right(%a: i32, %n: i32) -> (i32) {
+  %result = scalar.rotri %a, %n : i32
+  func.return %result : i32
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @rotate_right(%a: reg<air.i32>, %n: reg<air.i32>) -> (reg<air.i32>) asm {
+  %7 = const.i32 0
+  %8 = sub.i32 %7, %n
+  %result = air.rotate.i32 %a, %8
+  return %result
+}
+
+// ====
+air.target<apple7> @target
+
+// Apple's compiler miscompiles i16 rotations. Two copies rotate as one i32.
+func.def target(@target) @rotate_i16(%a: i16, %n: i16) -> (i16) {
+  %result = scalar.rotli %a, %n : i16
+  func.return %result : i16
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @rotate_i16(%a: reg<air.i16>, %n: reg<air.i16>) -> (reg<air.i16>) asm {
+  %7 = zext.i16.i32 %a
+  %8 = const.i32 16
+  %9 = shl.i32 %7, %8
+  %10 = or.i32 %7, %9
+  %11 = zext.i16.i32 %n
+  %12 = air.rotate.i32 %10, %11
+  %result = trunc.i32.i16 %12
+  return %result
+}
+
+// ====
+air.target<apple7> @target
+
+// The approximate sine loses the sign of zero, which only nsz permits.
+func.def target(@target) @sine(%a: f32) -> (f32, f32) {
+  %signed = scalar.sinf<afn> %a : f32
+  %unsigned = scalar.sinf<nsz|afn> %a : f32
+  func.return %signed, %unsigned : f32, f32
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @sine(%a: reg<air.f32>) -> (reg<air.f32>, reg<air.f32>) asm {
+  %8 = const.f32 0
+  %9 = fcmp.oeq.f32 %a, %8
+  %10 = air.fast_sin.f32 %a
+  %signed = select.f32 %9, %a, %10
+  return %signed, %10
+}
+
+// ====
+air.target<apple7> @target
+
+// Offsets are unsigned and indices are signed.
+func.def target(@target) @address_casts(%a: i32) -> (offset, index) {
+  %unsigned = index.cast %a : i32 to offset
+  %signed = index.cast %a : i32 to index
+  func.return %unsigned, %signed : offset, index
+}
+// ----
+low.func.def target<air.core>(@target) abi(hal_kernel) @address_casts(%a: reg<air.i32>) -> (reg<air.i64>, reg<air.i64>) asm {
+  %unsigned = zext.i32.i64 %a
+  %signed = sext.i32.i64 %a
+  return %unsigned, %signed
+}

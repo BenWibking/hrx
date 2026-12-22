@@ -1,0 +1,277 @@
+// Active lanes of SIMD-group operations under divergent control flow. Apple's
+// compiler runs a block that leaves a loop only after every lane has left it,
+// so a miscompiled exit counts too many lanes.
+
+// Eight lanes leave together in each of four iterations.
+kernel.def @exit_in_loop() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %out = buffer.view %out_buffer[%base] : buffer -> view<64xi32>
+  %lane_index = kernel.subgroup.lane.id : index
+  %lane = index.cast %lane_index : index to i32
+  %c0 = scalar.constant 0 : i32
+  %c1 = scalar.constant 1 : i32
+  %c3 = scalar.constant 3 : i32
+  %turn = scalar.andi %lane, %c3 : i32
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %upper = index.constant 4 : index
+  scf.for %i = [%i0 to %upper step %i1] {
+    %iteration = index.cast %i : index to i32
+    %leaves = scalar.cmpi eq, %iteration, %turn : i32
+    func.exit %leaves : i1 {
+      %n = kernel.subgroup.reduce<addi> %c1 : i32
+      view.store %n, %out[%x] : i32, view<64xi32>
+      kernel.return
+    }
+  }
+  kernel.return
+}
+
+// As above from a loop whose trip count is not known at entry.
+kernel.def @exit_in_while() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %out = buffer.view %out_buffer[%base] : buffer -> view<64xi32>
+  %lane_index = kernel.subgroup.lane.id : index
+  %lane = index.cast %lane_index : index to i32
+  %c0 = scalar.constant 0 : i32
+  %c1 = scalar.constant 1 : i32
+  %c3 = scalar.constant 3 : i32
+  %turn = scalar.andi %lane, %c3 : i32
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %last = scf.while(%k = %c0 : i32) -> (i32) {
+    %n = kernel.subgroup.reduce<addi> %c1 : i32
+    %some = scalar.cmpi sgt, %n, %c0 : i32
+    scf.condition %some, %k : i1, i32
+  } do(%j: i32) {
+    %leaves = scalar.cmpi eq, %j, %turn : i32
+    func.exit %leaves : i1 {
+      %n = kernel.subgroup.reduce<addi> %c1 : i32
+      view.store %n, %out[%x] : i32, view<64xi32>
+      kernel.return
+    }
+    %next = scalar.addi %j, %c1 : i32
+    scf.yield %next : i32
+  }
+  kernel.return
+}
+
+// Only the lower half may leave. The upper half counts itself after the loop.
+kernel.def @exit_in_branch_in_loop() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %out = buffer.view %out_buffer[%base] : buffer -> view<64xi32>
+  %lane_index = kernel.subgroup.lane.id : index
+  %lane = index.cast %lane_index : index to i32
+  %c0 = scalar.constant 0 : i32
+  %c1 = scalar.constant 1 : i32
+  %c3 = scalar.constant 3 : i32
+  %turn = scalar.andi %lane, %c3 : i32
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %upper = index.constant 4 : index
+  %c16 = scalar.constant 16 : i32
+  %lower_half = scalar.cmpi ult, %lane, %c16 : i32
+  scf.for %i = [%i0 to %upper step %i1] {
+    %iteration = index.cast %i : index to i32
+    scf.if %lower_half {
+      %leaves = scalar.cmpi eq, %iteration, %turn : i32
+      func.exit %leaves : i1 {
+        %n = kernel.subgroup.reduce<addi> %c1 : i32
+        view.store %n, %out[%x] : i32, view<64xi32>
+        kernel.return
+      }
+    }
+  }
+  %rest = kernel.subgroup.reduce<addi> %c1 : i32
+  view.store %rest, %out[%x] : i32, view<64xi32>
+  kernel.return
+}
+
+// The exiting lanes synchronize in a loop and a branch of their own.
+kernel.def @exit_with_nested_regions() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %out = buffer.view %out_buffer[%base] : buffer -> view<64xi32>
+  %lane_index = kernel.subgroup.lane.id : index
+  %lane = index.cast %lane_index : index to i32
+  %c0 = scalar.constant 0 : i32
+  %c1 = scalar.constant 1 : i32
+  %c3 = scalar.constant 3 : i32
+  %turn = scalar.andi %lane, %c3 : i32
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %upper = index.constant 4 : index
+  %i2 = index.constant 2 : index
+  %c16 = scalar.constant 16 : i32
+  %lower_half = scalar.cmpi ult, %lane, %c16 : i32
+  scf.for %i = [%i0 to %upper step %i1] {
+    %iteration = index.cast %i : index to i32
+    %leaves = scalar.cmpi eq, %iteration, %turn : i32
+    func.exit %leaves : i1 {
+      %sum = scf.for %j = [%i0 to %i2 step %i1](%partial = %c0 : i32) -> (i32) {
+        %n = kernel.subgroup.reduce<addi> %c1 : i32
+        %next = scalar.addi %partial, %n : i32
+        scf.yield %next : i32
+      }
+      %total = scf.if %lower_half -> (i32) {
+        %n = kernel.subgroup.reduce<addi> %c1 : i32
+        %more = scalar.addi %sum, %n : i32
+        scf.yield %more : i32
+      } else {
+        scf.yield %sum : i32
+      }
+      view.store %total, %out[%x] : i32, view<64xi32>
+      kernel.return
+    }
+  }
+  kernel.return
+}
+
+// Odd lanes leave. Even lanes count themselves afterwards.
+kernel.def @exit_without_loop() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %out = buffer.view %out_buffer[%base] : buffer -> view<64xi32>
+  %lane_index = kernel.subgroup.lane.id : index
+  %lane = index.cast %lane_index : index to i32
+  %c0 = scalar.constant 0 : i32
+  %c1 = scalar.constant 1 : i32
+  %c3 = scalar.constant 3 : i32
+  %turn = scalar.andi %lane, %c3 : i32
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %c100 = scalar.constant 100 : i32
+  %low = scalar.andi %lane, %c1 : i32
+  %odd = scalar.cmpi eq, %low, %c1 : i32
+  func.exit %odd : i1 {
+    %n = kernel.subgroup.reduce<addi> %c1 : i32
+    view.store %n, %out[%x] : i32, view<64xi32>
+    kernel.return
+  }
+  %n = kernel.subgroup.reduce<addi> %c1 : i32
+  %tagged = scalar.addi %n, %c100 : i32
+  view.store %tagged, %out[%x] : i32, view<64xi32>
+  kernel.return
+}
+
+// Lanes leave a while loop after one to four evaluations of its condition, each
+// adding the number of lanes still evaluating it.
+kernel.def @condition_region() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %out = buffer.view %out_buffer[%base] : buffer -> view<64xi32>
+  %lane_index = kernel.subgroup.lane.id : index
+  %lane = index.cast %lane_index : index to i32
+  %c0 = scalar.constant 0 : i32
+  %c1 = scalar.constant 1 : i32
+  %c3 = scalar.constant 3 : i32
+  %turn = scalar.andi %lane, %c3 : i32
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %steps, %total = scf.while(%k = %c0 : i32, %partial = %c0 : i32) -> (i32, i32) {
+    %n = kernel.subgroup.reduce<addi> %c1 : i32
+    %sum = scalar.addi %partial, %n : i32
+    %more = scalar.cmpi ult, %k, %turn : i32
+    scf.condition %more, %k, %sum : i1, i32, i32
+  } do(%j: i32, %carried: i32) {
+    %next = scalar.addi %j, %c1 : i32
+    scf.yield %next, %carried : i32, i32
+  }
+  view.store %total, %out[%x] : i32, view<64xi32>
+  kernel.return
+}
+
+// Each arm sees its own lanes and the merge sees all of them.
+kernel.def @divergent_branch() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %out = buffer.view %out_buffer[%base] : buffer -> view<64xi32>
+  %lane_index = kernel.subgroup.lane.id : index
+  %lane = index.cast %lane_index : index to i32
+  %c0 = scalar.constant 0 : i32
+  %c1 = scalar.constant 1 : i32
+  %c3 = scalar.constant 3 : i32
+  %turn = scalar.andi %lane, %c3 : i32
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %c2 = scalar.constant 2 : i32
+  %c100 = scalar.constant 100 : i32
+  %low = scalar.andi %lane, %c1 : i32
+  %odd = scalar.cmpi eq, %low, %c1 : i32
+  %arm = scf.if %odd -> (i32) {
+    %n = kernel.subgroup.reduce<addi> %c1 : i32
+    scf.yield %n : i32
+  } else {
+    %n = kernel.subgroup.reduce<addi> %c2 : i32
+    scf.yield %n : i32
+  }
+  %all = kernel.subgroup.reduce<addi> %c1 : i32
+  %scaled = scalar.muli %all, %c100 : i32
+  %sum = scalar.addi %arm, %scaled : i32
+  view.store %sum, %out[%x] : i32, view<64xi32>
+  kernel.return
+}
+
+// Lanes rejoin after inner loops of different lengths.
+kernel.def @divergent_nested_loop() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %out = buffer.view %out_buffer[%base] : buffer -> view<64xi32>
+  %lane_index = kernel.subgroup.lane.id : index
+  %lane = index.cast %lane_index : index to i32
+  %c0 = scalar.constant 0 : i32
+  %c1 = scalar.constant 1 : i32
+  %c3 = scalar.constant 3 : i32
+  %turn = scalar.andi %lane, %c3 : i32
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %i2 = index.constant 2 : index
+  %turn_index = index.cast %turn : i32 to index
+  %total = scf.for %i = [%i0 to %i2 step %i1](%partial = %c0 : i32) -> (i32) {
+    %inner = scf.for %j = [%i0 to %turn_index step %i1](%k = %partial : i32) -> (i32) {
+      %n = kernel.subgroup.reduce<addi> %c1 : i32
+      %next = scalar.addi %k, %n : i32
+      scf.yield %next : i32
+    }
+    %n = kernel.subgroup.reduce<addi> %c1 : i32
+    %next = scalar.addi %inner, %n : i32
+    scf.yield %next : i32
+  }
+  view.store %total, %out[%x] : i32, view<64xi32>
+  kernel.return
+}

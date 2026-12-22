@@ -18,6 +18,16 @@ package(
     licenses = ["notice"],  # Apache 2.0
 )
 
+_AIR_METAL_EXECUTE_COPTS = iree_select({
+    "//loom/config/execute:air_metal_hal": ["-DLOOM_RUN_HAVE_AIR=1"],
+    "//conditions:default": [],
+})
+
+_AIR_METAL_EXECUTE_DEPS = iree_select({
+    "//loom/config/execute:air_metal_hal": ["//loom/binding/c/target/air:iree_hal"],
+    "//conditions:default": [],
+})
+
 _AMDGPU_EXECUTE_COPTS = iree_select({
     "//loom/config/execute:amdgpu_hal": [
         "-DLOOM_RUN_HAVE_AMDGPU=1",
@@ -56,9 +66,9 @@ _TASK_EXECUTE_DEPS = iree_select({
     "//conditions:default": [],
 })
 
-_LOOM_RUN_EXECUTE_COPTS = _AMDGPU_EXECUTE_COPTS + _SPIRV_VULKAN_EXECUTE_COPTS + _TASK_EXECUTE_COPTS
+_LOOM_RUN_EXECUTE_COPTS = _AIR_METAL_EXECUTE_COPTS + _AMDGPU_EXECUTE_COPTS + _SPIRV_VULKAN_EXECUTE_COPTS + _TASK_EXECUTE_COPTS
 
-_LOOM_RUN_EXECUTE_DEPS = _AMDGPU_EXECUTE_DEPS + _SPIRV_VULKAN_EXECUTE_DEPS + _TASK_EXECUTE_DEPS
+_LOOM_RUN_EXECUTE_DEPS = _AIR_METAL_EXECUTE_DEPS + _AMDGPU_EXECUTE_DEPS + _SPIRV_VULKAN_EXECUTE_DEPS + _TASK_EXECUTE_DEPS
 
 loom_cc_library(
     name = "main",

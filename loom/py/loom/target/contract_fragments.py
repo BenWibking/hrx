@@ -143,6 +143,13 @@ CONTRACT_FRAGMENT_REGISTRATIONS = (
         dialect_ops_symbol_name="VM_CORE_CONTRACT_DIALECT_OPS",
     ),
     ContractFragmentRegistration(
+        key="air.core",
+        module_name="loom.target.arch.air.contracts",
+        symbol_name="AIR_CORE_CONTRACT_FRAGMENT",
+        dialect_ops_symbol_name="AIR_CORE_CONTRACT_DIALECT_OPS",
+        aliases=("air_core",),
+    ),
+    ContractFragmentRegistration(
         key="wasm.core.simd128",
         module_name="loom.target.arch.wasm.contracts",
         symbol_name="WASM_CORE_SIMD128_CONTRACT_FRAGMENT",

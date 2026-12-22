@@ -1,0 +1,495 @@
+// Operations with one correct result.
+kernel.def @float_exact() {
+  %unit = index.constant 1 : index
+  %size = index.constant 256 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%a_buffer: buffer, %b_buffer: buffer, %c_buffer: buffer, %out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %a_view = buffer.view %a_buffer[%base] : buffer -> view<256xf32>
+  %a = view.load %a_view[%x] : view<256xf32> -> f32
+  %b_view = buffer.view %b_buffer[%base] : buffer -> view<256xf32>
+  %b = view.load %b_view[%x] : view<256xf32> -> f32
+  %c_view = buffer.view %c_buffer[%base] : buffer -> view<256xf32>
+  %c = view.load %c_view[%x] : view<256xf32> -> f32
+  %out = buffer.view %out_buffer[%base] : buffer -> view<16x256xf32>
+  // 0: addf
+  %r0 = scalar.addf %a, %b : f32
+  view.store %r0, %out[0, %x] : f32, view<16x256xf32>
+  // 1: subf
+  %r1 = scalar.subf %a, %b : f32
+  view.store %r1, %out[1, %x] : f32, view<16x256xf32>
+  // 2: mulf
+  %r2 = scalar.mulf %a, %b : f32
+  view.store %r2, %out[2, %x] : f32, view<16x256xf32>
+  // 3: divf
+  %r3 = scalar.divf %a, %b : f32
+  view.store %r3, %out[3, %x] : f32, view<16x256xf32>
+  // 4: minnumf
+  %r4 = scalar.minnumf %a, %b : f32
+  view.store %r4, %out[4, %x] : f32, view<16x256xf32>
+  // 5: maxnumf
+  %r5 = scalar.maxnumf %a, %b : f32
+  view.store %r5, %out[5, %x] : f32, view<16x256xf32>
+  // 6: copysignf
+  %r6 = scalar.copysignf %a, %b : f32
+  view.store %r6, %out[6, %x] : f32, view<16x256xf32>
+  // 7: negf
+  %r7 = scalar.negf %a : f32
+  view.store %r7, %out[7, %x] : f32, view<16x256xf32>
+  // 8: absf
+  %r8 = scalar.absf %a : f32
+  view.store %r8, %out[8, %x] : f32, view<16x256xf32>
+  // 9: sqrtf
+  %r9 = scalar.sqrtf %a : f32
+  view.store %r9, %out[9, %x] : f32, view<16x256xf32>
+  // 10: floorf
+  %r10 = scalar.floorf %a : f32
+  view.store %r10, %out[10, %x] : f32, view<16x256xf32>
+  // 11: ceilf
+  %r11 = scalar.ceilf %a : f32
+  view.store %r11, %out[11, %x] : f32, view<16x256xf32>
+  // 12: truncf
+  %r12 = scalar.truncf %a : f32
+  view.store %r12, %out[12, %x] : f32, view<16x256xf32>
+  // 13: roundf
+  %r13 = scalar.roundf %a : f32
+  view.store %r13, %out[13, %x] : f32, view<16x256xf32>
+  // 14: roundevenf
+  %r14 = scalar.roundevenf %a : f32
+  view.store %r14, %out[14, %x] : f32, view<16x256xf32>
+  // 15: fmaf
+  %r15 = scalar.fmaf %a, %b, %c : f32
+  view.store %r15, %out[15, %x] : f32, view<16x256xf32>
+  kernel.return
+}
+
+// Operations evaluated by approximate library calls.
+kernel.def @float_approximate() {
+  %unit = index.constant 1 : index
+  %size = index.constant 256 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%a_buffer: buffer, %b_buffer: buffer, %out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %a_view = buffer.view %a_buffer[%base] : buffer -> view<256xf32>
+  %a = view.load %a_view[%x] : view<256xf32> -> f32
+  %b_view = buffer.view %b_buffer[%base] : buffer -> view<256xf32>
+  %b = view.load %b_view[%x] : view<256xf32> -> f32
+  %out = buffer.view %out_buffer[%base] : buffer -> view<9x256xf32>
+  // 0: sqrtf<afn>
+  %r0 = scalar.sqrtf<afn> %a : f32
+  view.store %r0, %out[0, %x] : f32, view<9x256xf32>
+  // 1: rsqrtf<afn>
+  %r1 = scalar.rsqrtf<afn> %a : f32
+  view.store %r1, %out[1, %x] : f32, view<9x256xf32>
+  // 2: expf<afn>
+  %r2 = scalar.expf<afn> %a : f32
+  view.store %r2, %out[2, %x] : f32, view<9x256xf32>
+  // 3: exp2f<afn>
+  %r3 = scalar.exp2f<afn> %a : f32
+  view.store %r3, %out[3, %x] : f32, view<9x256xf32>
+  // 4: logf<afn>
+  %r4 = scalar.logf<afn> %a : f32
+  view.store %r4, %out[4, %x] : f32, view<9x256xf32>
+  // 5: log2f<afn>
+  %r5 = scalar.log2f<afn> %a : f32
+  view.store %r5, %out[5, %x] : f32, view<9x256xf32>
+  // 6: sinf<afn>
+  %r6 = scalar.sinf<afn> %a : f32
+  view.store %r6, %out[6, %x] : f32, view<9x256xf32>
+  // 7: cosf<afn>
+  %r7 = scalar.cosf<afn> %a : f32
+  view.store %r7, %out[7, %x] : f32, view<9x256xf32>
+  // 8: powf<afn>
+  %r8 = scalar.powf<afn> %a, %b : f32
+  view.store %r8, %out[8, %x] : f32, view<9x256xf32>
+  kernel.return
+}
+
+kernel.def @float_compare() {
+  %unit = index.constant 1 : index
+  %size = index.constant 256 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%a_buffer: buffer, %b_buffer: buffer, %out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %a_view = buffer.view %a_buffer[%base] : buffer -> view<256xf32>
+  %a = view.load %a_view[%x] : view<256xf32> -> f32
+  %b_view = buffer.view %b_buffer[%base] : buffer -> view<256xf32>
+  %b = view.load %b_view[%x] : view<256xf32> -> f32
+  %out = buffer.view %out_buffer[%base] : buffer -> view<14x256xi32>
+  // 0: oeq
+  %t0 = scalar.cmpf oeq, %a, %b : f32
+  %r0 = scalar.extui %t0 : i1 to i32
+  view.store %r0, %out[0, %x] : i32, view<14x256xi32>
+  // 1: ogt
+  %t1 = scalar.cmpf ogt, %a, %b : f32
+  %r1 = scalar.extui %t1 : i1 to i32
+  view.store %r1, %out[1, %x] : i32, view<14x256xi32>
+  // 2: oge
+  %t2 = scalar.cmpf oge, %a, %b : f32
+  %r2 = scalar.extui %t2 : i1 to i32
+  view.store %r2, %out[2, %x] : i32, view<14x256xi32>
+  // 3: olt
+  %t3 = scalar.cmpf olt, %a, %b : f32
+  %r3 = scalar.extui %t3 : i1 to i32
+  view.store %r3, %out[3, %x] : i32, view<14x256xi32>
+  // 4: ole
+  %t4 = scalar.cmpf ole, %a, %b : f32
+  %r4 = scalar.extui %t4 : i1 to i32
+  view.store %r4, %out[4, %x] : i32, view<14x256xi32>
+  // 5: one
+  %t5 = scalar.cmpf one, %a, %b : f32
+  %r5 = scalar.extui %t5 : i1 to i32
+  view.store %r5, %out[5, %x] : i32, view<14x256xi32>
+  // 6: ord
+  %t6 = scalar.cmpf ord, %a, %b : f32
+  %r6 = scalar.extui %t6 : i1 to i32
+  view.store %r6, %out[6, %x] : i32, view<14x256xi32>
+  // 7: uno
+  %t7 = scalar.cmpf uno, %a, %b : f32
+  %r7 = scalar.extui %t7 : i1 to i32
+  view.store %r7, %out[7, %x] : i32, view<14x256xi32>
+  // 8: ueq
+  %t8 = scalar.cmpf ueq, %a, %b : f32
+  %r8 = scalar.extui %t8 : i1 to i32
+  view.store %r8, %out[8, %x] : i32, view<14x256xi32>
+  // 9: ugt
+  %t9 = scalar.cmpf ugt, %a, %b : f32
+  %r9 = scalar.extui %t9 : i1 to i32
+  view.store %r9, %out[9, %x] : i32, view<14x256xi32>
+  // 10: uge
+  %t10 = scalar.cmpf uge, %a, %b : f32
+  %r10 = scalar.extui %t10 : i1 to i32
+  view.store %r10, %out[10, %x] : i32, view<14x256xi32>
+  // 11: ult
+  %t11 = scalar.cmpf ult, %a, %b : f32
+  %r11 = scalar.extui %t11 : i1 to i32
+  view.store %r11, %out[11, %x] : i32, view<14x256xi32>
+  // 12: ule
+  %t12 = scalar.cmpf ule, %a, %b : f32
+  %r12 = scalar.extui %t12 : i1 to i32
+  view.store %r12, %out[12, %x] : i32, view<14x256xi32>
+  // 13: une
+  %t13 = scalar.cmpf une, %a, %b : f32
+  %r13 = scalar.extui %t13 : i1 to i32
+  view.store %r13, %out[13, %x] : i32, view<14x256xi32>
+  kernel.return
+}
+
+kernel.def @integer_i32() {
+  %unit = index.constant 1 : index
+  %size = index.constant 256 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%a_buffer: buffer, %b_buffer: buffer, %out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %a_view = buffer.view %a_buffer[%base] : buffer -> view<256xi32>
+  %a = view.load %a_view[%x] : view<256xi32> -> i32
+  %b_view = buffer.view %b_buffer[%base] : buffer -> view<256xi32>
+  %b = view.load %b_view[%x] : view<256xi32> -> i32
+  %width_mask = scalar.constant 31 : i32
+  %amount = scalar.andi %b, %width_mask : i32
+  %out = buffer.view %out_buffer[%base] : buffer -> view<21x256xi32>
+  // 0: addi
+  %r0 = scalar.addi %a, %b : i32
+  view.store %r0, %out[0, %x] : i32, view<21x256xi32>
+  // 1: subi
+  %r1 = scalar.subi %a, %b : i32
+  view.store %r1, %out[1, %x] : i32, view<21x256xi32>
+  // 2: muli
+  %r2 = scalar.muli %a, %b : i32
+  view.store %r2, %out[2, %x] : i32, view<21x256xi32>
+  // 3: divui
+  %r3 = scalar.divui %a, %b : i32
+  view.store %r3, %out[3, %x] : i32, view<21x256xi32>
+  // 4: divsi
+  %r4 = scalar.divsi %a, %b : i32
+  view.store %r4, %out[4, %x] : i32, view<21x256xi32>
+  // 5: remui
+  %r5 = scalar.remui %a, %b : i32
+  view.store %r5, %out[5, %x] : i32, view<21x256xi32>
+  // 6: remsi
+  %r6 = scalar.remsi %a, %b : i32
+  view.store %r6, %out[6, %x] : i32, view<21x256xi32>
+  // 7: minsi
+  %r7 = scalar.minsi %a, %b : i32
+  view.store %r7, %out[7, %x] : i32, view<21x256xi32>
+  // 8: maxsi
+  %r8 = scalar.maxsi %a, %b : i32
+  view.store %r8, %out[8, %x] : i32, view<21x256xi32>
+  // 9: minui
+  %r9 = scalar.minui %a, %b : i32
+  view.store %r9, %out[9, %x] : i32, view<21x256xi32>
+  // 10: maxui
+  %r10 = scalar.maxui %a, %b : i32
+  view.store %r10, %out[10, %x] : i32, view<21x256xi32>
+  // 11: andi
+  %r11 = scalar.andi %a, %b : i32
+  view.store %r11, %out[11, %x] : i32, view<21x256xi32>
+  // 12: ori
+  %r12 = scalar.ori %a, %b : i32
+  view.store %r12, %out[12, %x] : i32, view<21x256xi32>
+  // 13: xori
+  %r13 = scalar.xori %a, %b : i32
+  view.store %r13, %out[13, %x] : i32, view<21x256xi32>
+  // 14: shli
+  %r14 = scalar.shli %a, %amount : i32
+  view.store %r14, %out[14, %x] : i32, view<21x256xi32>
+  // 15: shrsi
+  %r15 = scalar.shrsi %a, %amount : i32
+  view.store %r15, %out[15, %x] : i32, view<21x256xi32>
+  // 16: shrui
+  %r16 = scalar.shrui %a, %amount : i32
+  view.store %r16, %out[16, %x] : i32, view<21x256xi32>
+  // 17: rotli
+  %r17 = scalar.rotli %a, %amount : i32
+  view.store %r17, %out[17, %x] : i32, view<21x256xi32>
+  // 18: ctlzi
+  %r18 = scalar.ctlzi %a : i32
+  view.store %r18, %out[18, %x] : i32, view<21x256xi32>
+  // 19: cttzi
+  %r19 = scalar.cttzi %a : i32
+  view.store %r19, %out[19, %x] : i32, view<21x256xi32>
+  // 20: ctpopi
+  %r20 = scalar.ctpopi %a : i32
+  view.store %r20, %out[20, %x] : i32, view<21x256xi32>
+  kernel.return
+}
+
+kernel.def @integer_i64() {
+  %unit = index.constant 1 : index
+  %size = index.constant 256 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%a_buffer: buffer, %b_buffer: buffer, %out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %a_view = buffer.view %a_buffer[%base] : buffer -> view<256xi64>
+  %a = view.load %a_view[%x] : view<256xi64> -> i64
+  %b_view = buffer.view %b_buffer[%base] : buffer -> view<256xi64>
+  %b = view.load %b_view[%x] : view<256xi64> -> i64
+  %width_mask = scalar.constant 63 : i64
+  %amount = scalar.andi %b, %width_mask : i64
+  %out = buffer.view %out_buffer[%base] : buffer -> view<20x256xi64>
+  // 0: addi
+  %r0 = scalar.addi %a, %b : i64
+  view.store %r0, %out[0, %x] : i64, view<20x256xi64>
+  // 1: subi
+  %r1 = scalar.subi %a, %b : i64
+  view.store %r1, %out[1, %x] : i64, view<20x256xi64>
+  // 2: muli
+  %r2 = scalar.muli %a, %b : i64
+  view.store %r2, %out[2, %x] : i64, view<20x256xi64>
+  // 3: divui
+  %r3 = scalar.divui %a, %b : i64
+  view.store %r3, %out[3, %x] : i64, view<20x256xi64>
+  // 4: divsi
+  %r4 = scalar.divsi %a, %b : i64
+  view.store %r4, %out[4, %x] : i64, view<20x256xi64>
+  // 5: remui
+  %r5 = scalar.remui %a, %b : i64
+  view.store %r5, %out[5, %x] : i64, view<20x256xi64>
+  // 6: remsi
+  %r6 = scalar.remsi %a, %b : i64
+  view.store %r6, %out[6, %x] : i64, view<20x256xi64>
+  // 7: minsi
+  %r7 = scalar.minsi %a, %b : i64
+  view.store %r7, %out[7, %x] : i64, view<20x256xi64>
+  // 8: maxsi
+  %r8 = scalar.maxsi %a, %b : i64
+  view.store %r8, %out[8, %x] : i64, view<20x256xi64>
+  // 9: minui
+  %r9 = scalar.minui %a, %b : i64
+  view.store %r9, %out[9, %x] : i64, view<20x256xi64>
+  // 10: maxui
+  %r10 = scalar.maxui %a, %b : i64
+  view.store %r10, %out[10, %x] : i64, view<20x256xi64>
+  // 11: andi
+  %r11 = scalar.andi %a, %b : i64
+  view.store %r11, %out[11, %x] : i64, view<20x256xi64>
+  // 12: ori
+  %r12 = scalar.ori %a, %b : i64
+  view.store %r12, %out[12, %x] : i64, view<20x256xi64>
+  // 13: xori
+  %r13 = scalar.xori %a, %b : i64
+  view.store %r13, %out[13, %x] : i64, view<20x256xi64>
+  // 14: shli
+  %r14 = scalar.shli %a, %amount : i64
+  view.store %r14, %out[14, %x] : i64, view<20x256xi64>
+  // 15: shrsi
+  %r15 = scalar.shrsi %a, %amount : i64
+  view.store %r15, %out[15, %x] : i64, view<20x256xi64>
+  // 16: shrui
+  %r16 = scalar.shrui %a, %amount : i64
+  view.store %r16, %out[16, %x] : i64, view<20x256xi64>
+  // 17: ctlzi
+  %r17 = scalar.ctlzi %a : i64
+  view.store %r17, %out[17, %x] : i64, view<20x256xi64>
+  // 18: cttzi
+  %r18 = scalar.cttzi %a : i64
+  view.store %r18, %out[18, %x] : i64, view<20x256xi64>
+  // 19: ctpopi
+  %r19 = scalar.ctpopi %a : i64
+  view.store %r19, %out[19, %x] : i64, view<20x256xi64>
+  kernel.return
+}
+
+kernel.def @integer_compare() {
+  %unit = index.constant 1 : index
+  %size = index.constant 256 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%a_buffer: buffer, %b_buffer: buffer, %out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %a_view = buffer.view %a_buffer[%base] : buffer -> view<256xi32>
+  %a = view.load %a_view[%x] : view<256xi32> -> i32
+  %b_view = buffer.view %b_buffer[%base] : buffer -> view<256xi32>
+  %b = view.load %b_view[%x] : view<256xi32> -> i32
+  %out = buffer.view %out_buffer[%base] : buffer -> view<10x256xi32>
+  // 0: eq
+  %t0 = scalar.cmpi eq, %a, %b : i32
+  %r0 = scalar.extui %t0 : i1 to i32
+  view.store %r0, %out[0, %x] : i32, view<10x256xi32>
+  // 1: ne
+  %t1 = scalar.cmpi ne, %a, %b : i32
+  %r1 = scalar.extui %t1 : i1 to i32
+  view.store %r1, %out[1, %x] : i32, view<10x256xi32>
+  // 2: ugt
+  %t2 = scalar.cmpi ugt, %a, %b : i32
+  %r2 = scalar.extui %t2 : i1 to i32
+  view.store %r2, %out[2, %x] : i32, view<10x256xi32>
+  // 3: uge
+  %t3 = scalar.cmpi uge, %a, %b : i32
+  %r3 = scalar.extui %t3 : i1 to i32
+  view.store %r3, %out[3, %x] : i32, view<10x256xi32>
+  // 4: ult
+  %t4 = scalar.cmpi ult, %a, %b : i32
+  %r4 = scalar.extui %t4 : i1 to i32
+  view.store %r4, %out[4, %x] : i32, view<10x256xi32>
+  // 5: ule
+  %t5 = scalar.cmpi ule, %a, %b : i32
+  %r5 = scalar.extui %t5 : i1 to i32
+  view.store %r5, %out[5, %x] : i32, view<10x256xi32>
+  // 6: sgt
+  %t6 = scalar.cmpi sgt, %a, %b : i32
+  %r6 = scalar.extui %t6 : i1 to i32
+  view.store %r6, %out[6, %x] : i32, view<10x256xi32>
+  // 7: sge
+  %t7 = scalar.cmpi sge, %a, %b : i32
+  %r7 = scalar.extui %t7 : i1 to i32
+  view.store %r7, %out[7, %x] : i32, view<10x256xi32>
+  // 8: slt
+  %t8 = scalar.cmpi slt, %a, %b : i32
+  %r8 = scalar.extui %t8 : i1 to i32
+  view.store %r8, %out[8, %x] : i32, view<10x256xi32>
+  // 9: sle
+  %t9 = scalar.cmpi sle, %a, %b : i32
+  %r9 = scalar.extui %t9 : i1 to i32
+  view.store %r9, %out[9, %x] : i32, view<10x256xi32>
+  kernel.return
+}
+
+// |d| holds values within the range of i16. The 8-bit conversions divide it.
+kernel.def @conversions() {
+  %unit = index.constant 1 : index
+  %size = index.constant 256 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%a_buffer: buffer, %d_buffer: buffer, %out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %a_view = buffer.view %a_buffer[%base] : buffer -> view<256xi32>
+  %a = view.load %a_view[%x] : view<256xi32> -> i32
+  %d_view = buffer.view %d_buffer[%base] : buffer -> view<256xf32>
+  %d = view.load %d_view[%x] : view<256xf32> -> f32
+  %m = scalar.absf %d : f32
+  %scale = scalar.constant 0.00390625 : f32
+  %d8 = scalar.mulf %d, %scale : f32
+  %m8 = scalar.mulf %m, %scale : f32
+  %out = buffer.view %out_buffer[%base] : buffer -> view<20x256xi32>
+  // 0: extsi i8
+  %t0 = scalar.trunci %a : i32 to i8
+  %r0 = scalar.extsi %t0 : i8 to i32
+  view.store %r0, %out[0, %x] : i32, view<20x256xi32>
+  // 1: extui i8
+  %t1 = scalar.trunci %a : i32 to i8
+  %r1 = scalar.extui %t1 : i8 to i32
+  view.store %r1, %out[1, %x] : i32, view<20x256xi32>
+  // 2: extsi i16
+  %t2 = scalar.trunci %a : i32 to i16
+  %r2 = scalar.extsi %t2 : i16 to i32
+  view.store %r2, %out[2, %x] : i32, view<20x256xi32>
+  // 3: extui i16
+  %t3 = scalar.trunci %a : i32 to i16
+  %r3 = scalar.extui %t3 : i16 to i32
+  view.store %r3, %out[3, %x] : i32, view<20x256xi32>
+  // 4: sitofp i8
+  %t4 = scalar.trunci %a : i32 to i8
+  %f4 = scalar.sitofp %t4 : i8 to f32
+  %r4 = scalar.bitcast %f4 : f32 to i32
+  view.store %r4, %out[4, %x] : i32, view<20x256xi32>
+  // 5: uitofp i8
+  %t5 = scalar.trunci %a : i32 to i8
+  %f5 = scalar.uitofp %t5 : i8 to f32
+  %r5 = scalar.bitcast %f5 : f32 to i32
+  view.store %r5, %out[5, %x] : i32, view<20x256xi32>
+  // 6: sitofp i16
+  %t6 = scalar.trunci %a : i32 to i16
+  %f6 = scalar.sitofp %t6 : i16 to f32
+  %r6 = scalar.bitcast %f6 : f32 to i32
+  view.store %r6, %out[6, %x] : i32, view<20x256xi32>
+  // 7: uitofp i16
+  %t7 = scalar.trunci %a : i32 to i16
+  %f7 = scalar.uitofp %t7 : i16 to f32
+  %r7 = scalar.bitcast %f7 : f32 to i32
+  view.store %r7, %out[7, %x] : i32, view<20x256xi32>
+  // 8: sitofp i32
+  %f8 = scalar.sitofp %a : i32 to f32
+  %r8 = scalar.bitcast %f8 : f32 to i32
+  view.store %r8, %out[8, %x] : i32, view<20x256xi32>
+  // 9: uitofp i32
+  %f9 = scalar.uitofp %a : i32 to f32
+  %r9 = scalar.bitcast %f9 : f32 to i32
+  view.store %r9, %out[9, %x] : i32, view<20x256xi32>
+  // 10: sitofp i64
+  %t10 = scalar.extsi %a : i32 to i64
+  %f10 = scalar.sitofp %t10 : i64 to f32
+  %r10 = scalar.bitcast %f10 : f32 to i32
+  view.store %r10, %out[10, %x] : i32, view<20x256xi32>
+  // 11: uitofp i64
+  %t11 = scalar.extui %a : i32 to i64
+  %f11 = scalar.uitofp %t11 : i64 to f32
+  %r11 = scalar.bitcast %f11 : f32 to i32
+  view.store %r11, %out[11, %x] : i32, view<20x256xi32>
+  // 12: fptosi i8
+  %t12 = scalar.fptosi %d8 : f32 to i8
+  %r12 = scalar.extsi %t12 : i8 to i32
+  view.store %r12, %out[12, %x] : i32, view<20x256xi32>
+  // 13: fptoui i8
+  %t13 = scalar.fptoui %m8 : f32 to i8
+  %r13 = scalar.extui %t13 : i8 to i32
+  view.store %r13, %out[13, %x] : i32, view<20x256xi32>
+  // 14: fptosi i16
+  %t14 = scalar.fptosi %d : f32 to i16
+  %r14 = scalar.extsi %t14 : i16 to i32
+  view.store %r14, %out[14, %x] : i32, view<20x256xi32>
+  // 15: fptoui i16
+  %t15 = scalar.fptoui %m : f32 to i16
+  %r15 = scalar.extui %t15 : i16 to i32
+  view.store %r15, %out[15, %x] : i32, view<20x256xi32>
+  // 16: fptosi i32
+  %r16 = scalar.fptosi %d : f32 to i32
+  view.store %r16, %out[16, %x] : i32, view<20x256xi32>
+  // 17: fptoui i32
+  %r17 = scalar.fptoui %m : f32 to i32
+  view.store %r17, %out[17, %x] : i32, view<20x256xi32>
+  // 18: fptosi i64
+  %t18 = scalar.fptosi %d : f32 to i64
+  %r18 = scalar.trunci %t18 : i64 to i32
+  view.store %r18, %out[18, %x] : i32, view<20x256xi32>
+  // 19: fptoui i64
+  %t19 = scalar.fptoui %m : f32 to i64
+  %r19 = scalar.trunci %t19 : i64 to i32
+  view.store %r19, %out[19, %x] : i32, view<20x256xi32>
+  kernel.return
+}

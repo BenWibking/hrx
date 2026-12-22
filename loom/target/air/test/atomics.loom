@@ -1,0 +1,132 @@
+// Publishes increasing values through a flag to a thread of another workgroup.
+// Counts the flags that arrived before the data they announce, and all flags.
+kernel.def @publication() {
+  %unit = index.constant 1 : index
+  %size = index.constant 32 : index
+  %groups = index.constant 1024 : index
+  kernel.launch.config workgroups(%groups, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%data_buffer: buffer, %flag_buffer: buffer, %out_buffer: buffer) {
+  %group = kernel.workgroup.id<x> : index
+  %lane = kernel.workitem.id<x> : index
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %i2 = index.constant 2 : index
+  %cell_stride = index.constant 16 : index
+  %lanes = index.constant 32 : index
+  %rounds = index.constant 512 : index
+  %base = index.constant 0 : offset
+  %data = buffer.view %data_buffer[%base] : buffer -> view<262144xi32>
+  %flags = buffer.view %flag_buffer[%base] : buffer -> view<262144xi32>
+  %out = buffer.view %out_buffer[%base] : buffer -> view<2x32768xi32>
+  %pair = index.div %group, %i2 : index
+  %role = index.rem %group, %i2 : index
+  %pair_base = index.mul %pair, %lanes : index
+  %pair_lane = index.add %pair_base, %lane : index
+  %cell = index.mul %pair_lane, %cell_stride : index
+  %none = scalar.constant 0 : i32
+  %writes = index.cmp eq, %role, %i0 : index
+  %stale, %observed = scf.if %writes -> (i32, i32) {
+    scf.for %round = [%i1 to %rounds step %i1] {
+      %value = index.cast %round : index to i32
+      view.store %value, %data[%cell] : i32, view<262144xi32>
+      view.atomic.store %value, %flags[%cell] {ordering = release, scope = device} : i32, view<262144xi32>
+    }
+    scf.yield %none, %none : i32, i32
+  } else {
+    %stale_total, %observed_total = scf.for %round = [%i1 to %rounds step %i1](%stale_count = %none : i32, %observed_count = %none : i32) -> (i32, i32) {
+      %flag = view.atomic.load %flags[%cell] {ordering = acquire, scope = device} : view<262144xi32> -> i32
+      %value = view.load %data[%cell] : view<262144xi32> -> i32
+      %is_stale = scalar.cmpi slt, %value, %flag : i32
+      %is_observed = scalar.cmpi sgt, %flag, %none : i32
+      %stale_bit = scalar.extui %is_stale : i1 to i32
+      %observed_bit = scalar.extui %is_observed : i1 to i32
+      %next_stale = scalar.addi %stale_count, %stale_bit : i32
+      %next_observed = scalar.addi %observed_count, %observed_bit : i32
+      scf.yield %next_stale, %next_observed : i32, i32
+    }
+    scf.yield %stale_total, %observed_total : i32, i32
+  }
+  %group_base = index.mul %group, %lanes : index
+  %thread = index.add %group_base, %lane : index
+  view.store %stale, %out[%i0, %thread] : i32, view<2x32768xi32>
+  view.store %observed, %out[%i1, %thread] : i32, view<2x32768xi32>
+  kernel.return
+}
+
+// Two workgroups each set their own cell and read the other's. Sequential
+// consistency forbids that both read zero.
+kernel.def @store_buffering() {
+  %unit = index.constant 1 : index
+  %size = index.constant 32 : index
+  %groups = index.constant 1024 : index
+  kernel.launch.config workgroups(%groups, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%cell_buffer: buffer, %out_buffer: buffer) {
+  %group = kernel.workgroup.id<x> : index
+  %lane = kernel.workitem.id<x> : index
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %i2 = index.constant 2 : index
+  %lanes = index.constant 32 : index
+  %rounds = index.constant 64 : index
+  %base = index.constant 0 : offset
+  %cells = buffer.view %cell_buffer[%base] : buffer -> view<2x1048576xi32>
+  %out = buffer.view %out_buffer[%base] : buffer -> view<2x1048576xi32>
+  %pair = index.div %group, %i2 : index
+  %role = index.rem %group, %i2 : index
+  %other = index.sub %i1, %role : index
+  %pair_base = index.mul %pair, %lanes : index
+  %pair_lane = index.add %pair_base, %lane : index
+  %row = index.mul %pair_lane, %rounds : index
+  %set = scalar.constant 1 : i32
+  scf.for %round = [%i0 to %rounds step %i1] {
+    %cell = index.add %row, %round : index
+    view.atomic.store %set, %cells[%role, %cell] {ordering = seq_cst, scope = device} : i32, view<2x1048576xi32>
+    %seen = view.atomic.load %cells[%other, %cell] {ordering = seq_cst, scope = device} : view<2x1048576xi32> -> i32
+    view.store %seen, %out[%role, %cell] : i32, view<2x1048576xi32>
+  }
+  kernel.return
+}
+
+// Every thread updates the same cells: a sum in buffer memory and in workgroup
+// memory, a minimum and a maximum.
+kernel.def @contended_float() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%a_buffer: buffer, %out_buffer: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %i0 = index.constant 0 : index
+  %i1 = index.constant 1 : index
+  %i64 = index.constant 64 : index
+  %base = index.constant 0 : offset
+  %length = index.constant 4 : offset
+  %a = buffer.view %a_buffer[%base] : buffer -> view<64xf32>
+  %out = buffer.view %out_buffer[%base] : buffer -> view<4xf32>
+  %shared_buffer = buffer.alloca<workgroup> align(4) %length : buffer
+  %shared = buffer.view %shared_buffer[%base] : buffer -> view<1xf32>
+  %first = index.cmp eq, %x, %i0 : index
+  %c0f = scalar.constant 0.0 : f32
+  scf.if %first {
+    view.store %c0f, %out[0] : f32, view<4xf32>
+    view.store %c0f, %out[2] : f32, view<4xf32>
+    view.store %c0f, %out[3] : f32, view<4xf32>
+    view.store %c0f, %shared[0] : f32, view<1xf32>
+  }
+  kernel.barrier<global> scope(workgroup) ordering(acq_rel)
+  kernel.barrier<workgroup> scope(workgroup) ordering(acq_rel)
+  scf.for %offset = [%i0 to %i64 step %i1] {
+    %sum = index.add %x, %offset : index
+    %cell = index.rem %sum, %i64 : index
+    %value = view.load %a[%cell] : view<64xf32> -> f32
+    view.atomic.reduce<addf> %value, %out[0] {ordering = relaxed, scope = workgroup} : f32, view<4xf32>
+    view.atomic.reduce<addf> %value, %shared[0] {ordering = relaxed, scope = workgroup} : f32, view<1xf32>
+    view.atomic.reduce<minnumf> %value, %out[2] {ordering = relaxed, scope = workgroup} : f32, view<4xf32>
+    view.atomic.reduce<maxnumf> %value, %out[3] {ordering = relaxed, scope = workgroup} : f32, view<4xf32>
+  }
+  kernel.barrier<workgroup> scope(workgroup) ordering(acq_rel)
+  scf.if %first {
+    %total = view.load %shared[0] : view<1xf32> -> f32
+    view.store %total, %out[1] : f32, view<4xf32>
+  }
+  kernel.return
+}

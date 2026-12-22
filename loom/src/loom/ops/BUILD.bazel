@@ -661,6 +661,9 @@ loom_cc_library_group(
         "//loom/src/loom/ops/%s:op_defs" % dialect
         for dialect in _DIALECTS
     ] + select({
+        "//loom/config/arch:air": ["//loom/src/loom/target/arch/air/ops:op_defs"],
+        "//conditions:default": [],
+    }) + select({
         "//loom/config/arch:amdgpu": ["//loom/src/loom/target/arch/amdgpu/ops:op_defs"],
         "//conditions:default": [],
     }) + select({
@@ -693,6 +696,7 @@ iree_assert_dependency_boundary(
         "//loom/src/loom/target:types",
         "//loom/src/loom/target/arch/amd/xdna/aie2p/records:record_defs",
         "//loom/src/loom/target/arch/amd/xdna/aie2p/ops:op_defs",
+        "//loom/src/loom/target/arch/air/ops:op_defs",
         "//loom/src/loom/target/arch/amdgpu/ops:op_defs",
         "//loom/src/loom/target/arch/spirv:isa",
         "//loom/src/loom/target/arch/spirv:vocabulary",
@@ -725,6 +729,9 @@ loom_cc_library_group(
         "//loom/src/loom/ops/%s:builders" % dialect
         for dialect in _DIALECTS
     ] + select({
+        "//loom/config/arch:air": ["//loom/src/loom/target/arch/air/ops:builders"],
+        "//conditions:default": [],
+    }) + select({
         "//loom/config/arch:amdgpu": ["//loom/src/loom/target/arch/amdgpu/ops:builders"],
         "//conditions:default": [],
     }) + select({
@@ -764,6 +771,7 @@ iree_assert_dependency_boundary(
         "//loom/src/loom/target/arch/amd/xdna/aie2p:target_facts",
         "//loom/src/loom/target/arch/amd/xdna/aie2p/records:target_records",
         "//loom/src/loom/target/arch/amd/xdna/aie2p/ops",
+        "//loom/src/loom/target/arch/air/ops",
         "//loom/src/loom/target/arch/amdgpu/ops",
         "//loom/src/loom/target/arch/spirv:features",
         "//loom/src/loom/target/arch/spirv:scalar_types",

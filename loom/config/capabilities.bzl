@@ -13,6 +13,7 @@
 LOOM_ARCHITECTURES = [
     "aie2p",
     "aie4",
+    "air",
     "amdgpu",
     "spirv",
     "vm",
@@ -22,6 +23,7 @@ LOOM_ARCHITECTURES = [
 
 LOOM_ARTIFACT_FORMATS = [
     "elf",
+    "metallib",
     "spirv",
     "vm",
     "wasm",

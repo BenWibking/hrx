@@ -60,6 +60,14 @@ LOOMC_TARGET_AMDGPU_PUBLIC_HDRS = [
     "include/loomc/target/amdgpu/profile.h",
 ]
 
+LOOMC_TARGET_AIR_PUBLIC_HDRS = [
+    "include/loomc/target/air.h",
+]
+
+LOOMC_TARGET_AIR_IREE_HAL_PUBLIC_HDRS = [
+    "include/loomc/target/air/iree_hal.h",
+]
+
 LOOMC_TARGET_AMDGPU_IREE_HAL_PUBLIC_HDRS = [
     "include/loomc/target/amdgpu/iree_hal.h",
 ]
@@ -139,6 +147,8 @@ _LOOMC_FULL_COMPATIBLE_WITH = loom_config_compatible_with([
 ])
 
 exports_files(
+    LOOMC_TARGET_AIR_IREE_HAL_PUBLIC_HDRS +
+    LOOMC_TARGET_AIR_PUBLIC_HDRS +
     LOOMC_TARGET_AMDGPU_IREE_HAL_PUBLIC_HDRS +
     LOOMC_TARGET_AMDGPU_PUBLIC_HDRS +
     LOOMC_TARGET_CMD_PUBLIC_HDRS +
@@ -319,6 +329,16 @@ loomc_shared_libraries(
     }) + select({
         "//loom/config/emit:vm_binary": [
             "//loom/binding/c/target/vm",
+        ],
+        "//conditions:default": [],
+    }) + select({
+        "//loom/config/emit:air_metallib": [
+            "//loom/binding/c/target/air",
+        ],
+        "//conditions:default": [],
+    }) + select({
+        "//loom/config/execute:air_metal_hal": [
+            "//loom/binding/c/target/air:iree_hal",
         ],
         "//conditions:default": [],
     }) + select({

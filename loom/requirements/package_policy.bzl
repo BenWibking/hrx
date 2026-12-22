@@ -21,6 +21,7 @@ load(
     "//loom/requirements:defs.bzl",
     "ARCH_AIE2P",
     "ARCH_AIE4",
+    "ARCH_AIR",
     "ARCH_AMDGPU",
     "ARCH_SPIRV",
     "ARCH_VM",
@@ -28,6 +29,7 @@ load(
     "ARCH_X86",
     "ARCH_XDNA",
     "ARTIFACT_AIE2P_ELF",
+    "ARTIFACT_AIR_METALLIB",
     "ARTIFACT_AMDGPU_ELF",
     "ARTIFACT_SPIRV_BINARY",
     "ARTIFACT_VM_BINARY",
@@ -90,6 +92,10 @@ PACKAGE_POLICIES = [
         build_requirements = [ARTIFACT_XDNA_ELF],
     ),
     package_policy(
+        packages = ["loom/src/loom/target/arch/air/..."],
+        build_requirements = [ARCH_AIR],
+    ),
+    package_policy(
         packages = ["loom/src/loom/target/arch/amdgpu/..."],
         build_requirements = [ARCH_AMDGPU],
     ),
@@ -124,6 +130,10 @@ PACKAGE_POLICIES = [
     package_policy(
         packages = ["loom/src/loom/target/emit/native/x86/..."],
         build_requirements = [ARCH_X86, ARTIFACT_X86_ELF],
+    ),
+    package_policy(
+        packages = ["loom/src/loom/target/emit/air/..."],
+        build_requirements = [ARCH_AIR, ARTIFACT_AIR_METALLIB],
     ),
     package_policy(
         packages = ["loom/src/loom/target/emit/spirv/..."],

@@ -1,0 +1,362 @@
+// Loops and rotations that Apple's compiler translates incorrectly unless the
+// emitter works around it. The same loops written in Metal's own language give
+// the wrong values. Each oracle runs on the host.
+
+// A rotation of more booleans than one i32 holds.
+kernel.def @rotate_booleans() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%count: index, %output: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %true = scalar.constant true : i1
+  %false = scalar.constant false : i1
+  %low = index.andi %count, %c1 : index
+  %parity = index.cmp ne, %low, %c0 : index
+  %base = index.constant 0 : offset
+  %view = buffer.view %output[%base] : buffer -> view<34xi32>
+  %r0, %r1, %r2, %r3, %r4, %r5, %r6, %r7, %r8, %r9, %r10, %r11, %r12, %r13, %r14, %r15, %r16, %r17, %r18, %r19, %r20, %r21, %r22, %r23, %r24, %r25, %r26, %r27, %r28, %r29, %r30, %r31, %r32, %r33 = scf.for %i = [%c0 to %count step %c1](%b0 = %true : i1, %b1 = %false : i1, %b2 = %false : i1, %b3 = %true : i1, %b4 = %false : i1, %b5 = %false : i1, %b6 = %false : i1, %b7 = %false : i1, %b8 = %false : i1, %b9 = %false : i1, %b10 = %false : i1, %b11 = %false : i1, %b12 = %false : i1, %b13 = %false : i1, %b14 = %false : i1, %b15 = %false : i1, %b16 = %false : i1, %b17 = %false : i1, %b18 = %false : i1, %b19 = %false : i1, %b20 = %false : i1, %b21 = %false : i1, %b22 = %false : i1, %b23 = %false : i1, %b24 = %false : i1, %b25 = %false : i1, %b26 = %false : i1, %b27 = %false : i1, %b28 = %false : i1, %b29 = %false : i1, %b30 = %false : i1, %b31 = %true : i1, %b32 = %parity : i1, %b33 = %true : i1) -> (i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1) {
+    scf.yield %b1, %b2, %b3, %b4, %b5, %b6, %b7, %b8, %b9, %b10, %b11, %b12, %b13, %b14, %b15, %b16, %b17, %b18, %b19, %b20, %b21, %b22, %b23, %b24, %b25, %b26, %b27, %b28, %b29, %b30, %b31, %b32, %b33, %b0 : i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1, i1
+  }
+  %w0 = scalar.extui %r0 : i1 to i32
+  view.store %w0, %view[0] : i32, view<34xi32>
+  %w1 = scalar.extui %r1 : i1 to i32
+  view.store %w1, %view[1] : i32, view<34xi32>
+  %w2 = scalar.extui %r2 : i1 to i32
+  view.store %w2, %view[2] : i32, view<34xi32>
+  %w3 = scalar.extui %r3 : i1 to i32
+  view.store %w3, %view[3] : i32, view<34xi32>
+  %w4 = scalar.extui %r4 : i1 to i32
+  view.store %w4, %view[4] : i32, view<34xi32>
+  %w5 = scalar.extui %r5 : i1 to i32
+  view.store %w5, %view[5] : i32, view<34xi32>
+  %w6 = scalar.extui %r6 : i1 to i32
+  view.store %w6, %view[6] : i32, view<34xi32>
+  %w7 = scalar.extui %r7 : i1 to i32
+  view.store %w7, %view[7] : i32, view<34xi32>
+  %w8 = scalar.extui %r8 : i1 to i32
+  view.store %w8, %view[8] : i32, view<34xi32>
+  %w9 = scalar.extui %r9 : i1 to i32
+  view.store %w9, %view[9] : i32, view<34xi32>
+  %w10 = scalar.extui %r10 : i1 to i32
+  view.store %w10, %view[10] : i32, view<34xi32>
+  %w11 = scalar.extui %r11 : i1 to i32
+  view.store %w11, %view[11] : i32, view<34xi32>
+  %w12 = scalar.extui %r12 : i1 to i32
+  view.store %w12, %view[12] : i32, view<34xi32>
+  %w13 = scalar.extui %r13 : i1 to i32
+  view.store %w13, %view[13] : i32, view<34xi32>
+  %w14 = scalar.extui %r14 : i1 to i32
+  view.store %w14, %view[14] : i32, view<34xi32>
+  %w15 = scalar.extui %r15 : i1 to i32
+  view.store %w15, %view[15] : i32, view<34xi32>
+  %w16 = scalar.extui %r16 : i1 to i32
+  view.store %w16, %view[16] : i32, view<34xi32>
+  %w17 = scalar.extui %r17 : i1 to i32
+  view.store %w17, %view[17] : i32, view<34xi32>
+  %w18 = scalar.extui %r18 : i1 to i32
+  view.store %w18, %view[18] : i32, view<34xi32>
+  %w19 = scalar.extui %r19 : i1 to i32
+  view.store %w19, %view[19] : i32, view<34xi32>
+  %w20 = scalar.extui %r20 : i1 to i32
+  view.store %w20, %view[20] : i32, view<34xi32>
+  %w21 = scalar.extui %r21 : i1 to i32
+  view.store %w21, %view[21] : i32, view<34xi32>
+  %w22 = scalar.extui %r22 : i1 to i32
+  view.store %w22, %view[22] : i32, view<34xi32>
+  %w23 = scalar.extui %r23 : i1 to i32
+  view.store %w23, %view[23] : i32, view<34xi32>
+  %w24 = scalar.extui %r24 : i1 to i32
+  view.store %w24, %view[24] : i32, view<34xi32>
+  %w25 = scalar.extui %r25 : i1 to i32
+  view.store %w25, %view[25] : i32, view<34xi32>
+  %w26 = scalar.extui %r26 : i1 to i32
+  view.store %w26, %view[26] : i32, view<34xi32>
+  %w27 = scalar.extui %r27 : i1 to i32
+  view.store %w27, %view[27] : i32, view<34xi32>
+  %w28 = scalar.extui %r28 : i1 to i32
+  view.store %w28, %view[28] : i32, view<34xi32>
+  %w29 = scalar.extui %r29 : i1 to i32
+  view.store %w29, %view[29] : i32, view<34xi32>
+  %w30 = scalar.extui %r30 : i1 to i32
+  view.store %w30, %view[30] : i32, view<34xi32>
+  %w31 = scalar.extui %r31 : i1 to i32
+  view.store %w31, %view[31] : i32, view<34xi32>
+  %w32 = scalar.extui %r32 : i1 to i32
+  view.store %w32, %view[32] : i32, view<34xi32>
+  %w33 = scalar.extui %r33 : i1 to i32
+  view.store %w33, %view[33] : i32, view<34xi32>
+  kernel.return
+}
+
+func.def @rotate_booleans_oracle(%count: index, %output: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %c3 = index.constant 3 : index
+  %c31 = index.constant 31 : index
+  %c32 = index.constant 32 : index
+  %c33 = index.constant 33 : index
+  %size = index.constant 34 : index
+  %base = index.constant 0 : offset
+  %view = buffer.view %output[%base] : buffer -> view<34xi32>
+  %low = index.andi %count, %c1 : index
+  %parity = index.cmp ne, %low, %c0 : index
+  scf.for %i = [%c0 to %size step %c1] {
+    %shifted = index.add %i, %count : index
+    %source = index.rem %shifted, %size : index
+    %is0 = index.cmp eq, %source, %c0 : index
+    %is3 = index.cmp eq, %source, %c3 : index
+    %is31 = index.cmp eq, %source, %c31 : index
+    %is32 = index.cmp eq, %source, %c32 : index
+    %is33 = index.cmp eq, %source, %c33 : index
+    %last = scalar.andi %is32, %parity : i1
+    %a = scalar.ori %is0, %is3 : i1
+    %b = scalar.ori %is31, %is33 : i1
+    %c = scalar.ori %a, %b : i1
+    %set = scalar.ori %c, %last : i1
+    %word = scalar.extui %set : i1 to i32
+    view.store %word, %view[%i] : i32, view<34xi32>
+  }
+  func.return
+}
+
+check.scenario @rotate_boolean_values {
+  check.trial[37](%count: index, %entropy: check.entropy) {
+    %output = check.generate.fill value(-1) : tensor<34xi32>
+    check.compare<@rotate_booleans, @rotate_booleans_oracle>(%count, %output) : (index, tensor<34xi32>) -> () {
+      check.expect.bitwise actual(%output) expected(%output) : tensor<34xi32>
+    }
+  }
+  check.return
+}
+
+// Booleans carried by a while loop beside an integer.
+kernel.def @while_booleans() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%count: index, %output: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %true = scalar.constant true : i1
+  %false = scalar.constant false : i1
+  %base = index.constant 0 : offset
+  %view = buffer.view %output[%base] : buffer -> view<4xi32>
+  %n, %x, %y, %z = scf.while(%i = %c0 : index, %a = %true : i1, %b = %false : i1, %c = %false : i1) -> (index, i1, i1, i1) {
+    %more = index.cmp slt, %i, %count : index
+    scf.condition %more, %i, %b, %c, %a : i1, index, i1, i1, i1
+  } do(%j: index, %p: i1, %q: i1, %r: i1) {
+    %next = index.add %j, %c1 : index
+    scf.yield %next, %p, %q, %r : index, i1, i1, i1
+  }
+  %n32 = index.cast %n : index to i32
+  %x32 = scalar.extui %x : i1 to i32
+  %y32 = scalar.extui %y : i1 to i32
+  %z32 = scalar.extui %z : i1 to i32
+  view.store %n32, %view[0] : i32, view<4xi32>
+  view.store %x32, %view[1] : i32, view<4xi32>
+  view.store %y32, %view[2] : i32, view<4xi32>
+  view.store %z32, %view[3] : i32, view<4xi32>
+  kernel.return
+}
+
+// The initial true bit moves one place per evaluated condition, count + 1 times.
+func.def @while_booleans_oracle(%count: index, %output: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %c2 = index.constant 2 : index
+  %c3 = index.constant 3 : index
+  %base = index.constant 0 : offset
+  %view = buffer.view %output[%base] : buffer -> view<4xi32>
+  %moves = index.rem %count, %c3 : index
+  %x = index.cmp eq, %moves, %c2 : index
+  %y = index.cmp eq, %moves, %c1 : index
+  %z = index.cmp eq, %moves, %c0 : index
+  %n32 = index.cast %count : index to i32
+  %x32 = scalar.extui %x : i1 to i32
+  %y32 = scalar.extui %y : i1 to i32
+  %z32 = scalar.extui %z : i1 to i32
+  view.store %n32, %view[0] : i32, view<4xi32>
+  view.store %x32, %view[1] : i32, view<4xi32>
+  view.store %y32, %view[2] : i32, view<4xi32>
+  view.store %z32, %view[3] : i32, view<4xi32>
+  func.return
+}
+
+check.scenario @while_boolean_values {
+  check.trial[8](%count: index, %entropy: check.entropy) {
+    %output = check.generate.fill value(-1) : tensor<4xi32>
+    check.compare<@while_booleans, @while_booleans_oracle>(%count, %output) : (index, tensor<4xi32>) -> () {
+      check.expect.bitwise actual(%output) expected(%output) : tensor<4xi32>
+    }
+  }
+  check.return
+}
+
+// A three-term recurrence whose last term is recomputed after the loop.
+kernel.def @recurrence() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%count: index, %output: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %x0 = scalar.constant 1.0 : f32
+  %y0 = scalar.constant 10.0 : f32
+  %z0 = scalar.constant 3.0 : f32
+  %base = index.constant 0 : offset
+  %view = buffer.view %output[%base] : buffer -> view<3xf32>
+  %x, %y, %z = scf.for %i = [%c0 to %count step %c1](%a = %x0 : f32, %b = %y0 : f32, %c = %z0 : f32) -> (f32, f32, f32) {
+    %next = scalar.subf %a, %b : f32
+    scf.yield %b, %c, %next : f32, f32, f32
+  }
+  view.store %x, %view[0] : f32, view<3xf32>
+  view.store %y, %view[1] : f32, view<3xf32>
+  view.store %z, %view[2] : f32, view<3xf32>
+  kernel.return
+}
+
+func.def @recurrence_oracle(%count: index, %output: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %x0 = scalar.constant 1.0 : f32
+  %y0 = scalar.constant 10.0 : f32
+  %z0 = scalar.constant 3.0 : f32
+  %base = index.constant 0 : offset
+  %view = buffer.view %output[%base] : buffer -> view<3xf32>
+  %x, %y, %z = scf.for %i = [%c0 to %count step %c1](%a = %x0 : f32, %b = %y0 : f32, %c = %z0 : f32) -> (f32, f32, f32) {
+    %next = scalar.subf %a, %b : f32
+    scf.yield %b, %c, %next : f32, f32, f32
+  }
+  view.store %x, %view[0] : f32, view<3xf32>
+  view.store %y, %view[1] : f32, view<3xf32>
+  view.store %z, %view[2] : f32, view<3xf32>
+  func.return
+}
+
+check.scenario @recurrence_values {
+  check.trial[9](%count: index, %entropy: check.entropy) {
+    %output = check.generate.fill value(-1.0) : tensor<3xf32>
+    check.compare<@recurrence, @recurrence_oracle>(%count, %output) : (index, tensor<3xf32>) -> () {
+      check.expect.bitwise actual(%output) expected(%output) : tensor<3xf32>
+    }
+  }
+  check.return
+}
+
+// Results of a while loop computed by its condition region.
+kernel.def @condition_results() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%count: index, %output: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %a0 = scalar.constant 1 : i32
+  %b0 = scalar.constant 10 : i32
+  %increment = scalar.constant 3 : i32
+  %base = index.constant 0 : offset
+  %view = buffer.view %output[%base] : buffer -> view<3xi32>
+  %n, %x, %y, %z = scf.while(%i = %c0 : index, %a = %a0 : i32, %b = %b0 : i32, %c = %increment : i32) -> (index, i32, i32, i32) {
+    %a3 = scalar.addi %a, %increment : i32
+    %c3 = scalar.addi %c, %increment : i32
+    %more = index.cmp slt, %i, %count : index
+    scf.condition %more, %i, %a3, %c3, %a : i1, index, i32, i32, i32
+  } do(%j: index, %p: i32, %q: i32, %r: i32) {
+    %q3 = scalar.addi %q, %increment : i32
+    %q6 = scalar.addi %q, %increment : i32
+    %next = index.add %j, %c1 : index
+    scf.yield %next, %q, %q3, %q6 : index, i32, i32, i32
+  }
+  view.store %x, %view[0] : i32, view<3xi32>
+  view.store %y, %view[1] : i32, view<3xi32>
+  view.store %z, %view[2] : i32, view<3xi32>
+  kernel.return
+}
+
+func.def @condition_results_oracle(%count: index, %output: buffer) {
+  %c0 = index.constant 0 : index
+  %c1 = index.constant 1 : index
+  %a0 = scalar.constant 1 : i32
+  %b0 = scalar.constant 10 : i32
+  %increment = scalar.constant 3 : i32
+  %base = index.constant 0 : offset
+  %view = buffer.view %output[%base] : buffer -> view<3xi32>
+  %n, %x, %y, %z = scf.while(%i = %c0 : index, %a = %a0 : i32, %b = %b0 : i32, %c = %increment : i32) -> (index, i32, i32, i32) {
+    %a3 = scalar.addi %a, %increment : i32
+    %c3 = scalar.addi %c, %increment : i32
+    %more = index.cmp slt, %i, %count : index
+    scf.condition %more, %i, %a3, %c3, %a : i1, index, i32, i32, i32
+  } do(%j: index, %p: i32, %q: i32, %r: i32) {
+    %q3 = scalar.addi %q, %increment : i32
+    %q6 = scalar.addi %q, %increment : i32
+    %next = index.add %j, %c1 : index
+    scf.yield %next, %q, %q3, %q6 : index, i32, i32, i32
+  }
+  view.store %x, %view[0] : i32, view<3xi32>
+  view.store %y, %view[1] : i32, view<3xi32>
+  view.store %z, %view[2] : i32, view<3xi32>
+  func.return
+}
+
+check.scenario @condition_results_values {
+  check.trial[9](%count: index, %entropy: check.entropy) {
+    %output = check.generate.fill value(-1) : tensor<3xi32>
+    check.compare<@condition_results, @condition_results_oracle>(%count, %output) : (index, tensor<3xi32>) -> () {
+      check.expect.bitwise actual(%output) expected(%output) : tensor<3xi32>
+    }
+  }
+  check.return
+}
+
+// Adjacent i16 rotations between i64 memory accesses.
+kernel.def @rotate_i16() {
+  %unit = index.constant 1 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%unit, %unit, %unit) : index
+} launch(%values: buffer, %amounts: buffer, %output: buffer) {
+  %base = index.constant 0 : offset
+  %values_view = buffer.view %values[%base] : buffer -> view<4xi64>
+  %amounts_view = buffer.view %amounts[%base] : buffer -> view<4xi64>
+  %view = buffer.view %output[%base] : buffer -> view<8xi64>
+  %wide = vector.load %values_view[0] : view<4xi64> -> vector<4xi64>
+  %wide_amounts = vector.load %amounts_view[0] : view<4xi64> -> vector<4xi64>
+  %narrow = vector.trunci %wide : vector<4xi64> to vector<4xi16>
+  %narrow_amounts = vector.trunci %wide_amounts : vector<4xi64> to vector<4xi16>
+  %left = vector.rotli %narrow, %narrow_amounts : vector<4xi16>
+  %right = vector.rotri %narrow, %narrow_amounts : vector<4xi16>
+  %left_wide = vector.extui %left : vector<4xi16> to vector<4xi64>
+  %right_wide = vector.extui %right : vector<4xi16> to vector<4xi64>
+  vector.store %left_wide, %view[0] : vector<4xi64>, view<8xi64>
+  vector.store %right_wide, %view[4] : vector<4xi64>, view<8xi64>
+  kernel.return
+}
+
+func.def @rotate_i16_oracle(%values: buffer, %amounts: buffer, %output: buffer) {
+  %base = index.constant 0 : offset
+  %values_view = buffer.view %values[%base] : buffer -> view<4xi64>
+  %amounts_view = buffer.view %amounts[%base] : buffer -> view<4xi64>
+  %view = buffer.view %output[%base] : buffer -> view<8xi64>
+  %wide = vector.load %values_view[0] : view<4xi64> -> vector<4xi64>
+  %wide_amounts = vector.load %amounts_view[0] : view<4xi64> -> vector<4xi64>
+  %narrow = vector.trunci %wide : vector<4xi64> to vector<4xi16>
+  %narrow_amounts = vector.trunci %wide_amounts : vector<4xi64> to vector<4xi16>
+  %left = vector.rotli %narrow, %narrow_amounts : vector<4xi16>
+  %right = vector.rotri %narrow, %narrow_amounts : vector<4xi16>
+  %left_wide = vector.extui %left : vector<4xi16> to vector<4xi64>
+  %right_wide = vector.extui %right : vector<4xi16> to vector<4xi64>
+  vector.store %left_wide, %view[0] : vector<4xi64>, view<8xi64>
+  vector.store %right_wide, %view[4] : vector<4xi64>, view<8xi64>
+  func.return
+}
+
+check.scenario @rotate_i16_values {
+  check.trial[32](%trial: index, %entropy: check.entropy) {
+    %amount_entropy = check.entropy.fork %entropy name("amounts") : check.entropy
+    %value_seed = check.entropy.read %entropy[%trial] : check.entropy -> i64
+    %amount_seed = check.entropy.read %amount_entropy[%trial] : check.entropy -> i64
+    %values = check.generate.random.uniform seed(%value_seed) range(-9223372036854775808 to 9223372036854775807) : tensor<4xi64>
+    %amounts = check.generate.random.uniform seed(%amount_seed) range(-9223372036854775808 to 9223372036854775807) : tensor<4xi64>
+    %output = check.generate.fill value(-1) : tensor<8xi64>
+    check.compare<@rotate_i16, @rotate_i16_oracle>(%values, %amounts, %output) : (tensor<4xi64>, tensor<4xi64>, tensor<8xi64>) -> () {
+      check.expect.bitwise actual(%output) expected(%output) : tensor<8xi64>
+    }
+  }
+  check.return
+}

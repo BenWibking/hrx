@@ -11,6 +11,12 @@ load(
     "build_requirement",
 )
 
+ARTIFACT_AIR_METALLIB = build_requirement(
+    id = "loom.artifact.air_metallib",
+    label = Label("//loom/requirements:artifact_air_metallib"),
+    enabled_by = Label("//loom/config/emit:air_metallib"),
+)
+
 ARTIFACT_AMDGPU_ELF = build_requirement(
     id = "loom.artifact.amdgpu_elf",
     label = Label("//loom/requirements:artifact_amdgpu_elf"),
@@ -89,6 +95,12 @@ IMPORT_CXX = build_requirement(
     enabled_by = Label("//loom/config/import:cxx"),
 )
 
+ARCH_AIR = build_requirement(
+    id = "loom.arch.air",
+    label = Label("//loom/requirements:arch_air"),
+    enabled_by = Label("//loom/config/arch:air"),
+)
+
 ARCH_AMDGPU = build_requirement(
     id = "loom.arch.amdgpu",
     label = Label("//loom/requirements:arch_amdgpu"),
@@ -141,6 +153,7 @@ REQUIREMENTS = [
     ARCH_AIE2P,
     ARCH_XDNA,
     ARCH_AIE4,
+    ARCH_AIR,
     ARCH_AMDGPU,
     ARCH_SPIRV,
     ARCH_VM,
@@ -149,6 +162,7 @@ REQUIREMENTS = [
     ARTIFACT_AIE2P_ELF,
     ARTIFACT_AIE4_ELF,
     ARTIFACT_XDNA_ELF,
+    ARTIFACT_AIR_METALLIB,
     ARTIFACT_AMDGPU_ELF,
     ARTIFACT_SPIRV_BINARY,
     ARTIFACT_VM_BINARY,

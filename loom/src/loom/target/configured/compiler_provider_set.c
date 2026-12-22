@@ -20,6 +20,9 @@
 #ifndef LOOM_CONFIG_COMPILER_HAVE_VM
 #define LOOM_CONFIG_COMPILER_HAVE_VM 0
 #endif  // LOOM_CONFIG_COMPILER_HAVE_VM
+#ifndef LOOM_CONFIG_COMPILER_HAVE_AIR
+#define LOOM_CONFIG_COMPILER_HAVE_AIR 0
+#endif  // LOOM_CONFIG_COMPILER_HAVE_AIR
 #ifndef LOOM_CONFIG_COMPILER_HAVE_WASM
 #define LOOM_CONFIG_COMPILER_HAVE_WASM 0
 #endif  // LOOM_CONFIG_COMPILER_HAVE_WASM
@@ -35,7 +38,8 @@
 #define LOOM_CONFIG_COMPILER_HAVE_ANY_EMITTER                           \
   (LOOM_CONFIG_COMPILER_HAVE_X86 || LOOM_CONFIG_COMPILER_HAVE_AMDGPU || \
    LOOM_CONFIG_COMPILER_HAVE_SPIRV || LOOM_CONFIG_COMPILER_HAVE_VM ||   \
-   LOOM_CONFIG_COMPILER_HAVE_WASM || LOOM_CONFIG_COMPILER_HAVE_XDNA)
+   LOOM_CONFIG_COMPILER_HAVE_WASM || LOOM_CONFIG_COMPILER_HAVE_XDNA ||  \
+   LOOM_CONFIG_COMPILER_HAVE_AIR)
 
 #if LOOM_CONFIG_COMPILER_HAVE_X86
 #include "loom/target/emit/native/x86/elf_compiler_provider.h"
@@ -49,6 +53,9 @@
 #if LOOM_CONFIG_COMPILER_HAVE_VM
 #include "loom/target/emit/vm/module_compiler.h"
 #endif  // LOOM_CONFIG_COMPILER_HAVE_VM
+#if LOOM_CONFIG_COMPILER_HAVE_AIR
+#include "loom/target/emit/air/module_compiler.h"
+#endif  // LOOM_CONFIG_COMPILER_HAVE_AIR
 #if LOOM_CONFIG_COMPILER_HAVE_WASM
 #include "loom/target/emit/wasm/module_compiler.h"
 #endif  // LOOM_CONFIG_COMPILER_HAVE_WASM
@@ -70,6 +77,9 @@ static const loom_target_provider_t* const kConfiguredEmitterProviders[] = {
 #if LOOM_CONFIG_COMPILER_HAVE_VM
     &loom_vm_module_provider,
 #endif  // LOOM_CONFIG_COMPILER_HAVE_VM
+#if LOOM_CONFIG_COMPILER_HAVE_AIR
+    &loom_air_module_provider,
+#endif  // LOOM_CONFIG_COMPILER_HAVE_AIR
 #if LOOM_CONFIG_COMPILER_HAVE_WASM
     &loom_wasm_module_provider,
 #endif  // LOOM_CONFIG_COMPILER_HAVE_WASM
@@ -112,6 +122,10 @@ static iree_status_t loom_configured_compiler_provider_set_initialize(void) {
   IREE_RETURN_IF_ERROR(loom_target_provider_set_storage_append_set(
       &configured_compiler_provider_storage, &loom_vm_compiler_provider_set));
 #endif  // LOOM_CONFIG_COMPILER_HAVE_VM
+#if LOOM_CONFIG_COMPILER_HAVE_AIR
+  IREE_RETURN_IF_ERROR(loom_target_provider_set_storage_append_set(
+      &configured_compiler_provider_storage, &loom_air_compiler_provider_set));
+#endif  // LOOM_CONFIG_COMPILER_HAVE_AIR
 #if LOOM_CONFIG_COMPILER_HAVE_WASM
   IREE_RETURN_IF_ERROR(loom_target_provider_set_storage_append_set(
       &configured_compiler_provider_storage, &loom_wasm_compiler_provider_set));

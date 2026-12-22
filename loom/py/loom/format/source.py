@@ -27,6 +27,7 @@ from loom.format.bytecode.reader import read_module
 from loom.format.bytecode.writer import MAGIC
 from loom.format.text.parser import Parser
 from loom.ir import Module
+from loom.target.arch.air.dialect import ALL_AIR_OPS
 from loom.target.arch.amd.xdna.aie2p.dialect import ALL_AIE2P_OPS
 from loom.target.arch.amdgpu.dialect import ALL_AMDGPU_OPS
 from loom.target.arch.spirv.dialect import ALL_SPIRV_OPS, ALL_SPIRV_TYPES
@@ -55,6 +56,7 @@ def source_ops() -> tuple[Op, ...]:
             loom.default_ops(),
             ALL_CONFIG_OPS,
             ALL_TEMPLATE_OPS,
+            ALL_AIR_OPS,
             ALL_AIE2P_OPS,
             ALL_AMDGPU_OPS,
             ALL_SPIRV_OPS,

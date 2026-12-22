@@ -19,6 +19,16 @@ package(
     licenses = ["notice"],  # Apache 2.0
 )
 
+_AIR_METAL_TARGET_COPTS = iree_select({
+    "//loom/config/execute:air_metal_hal": ["-DLOOM_BENCHMARK_HAVE_AIR=1"],
+    "//conditions:default": [],
+})
+
+_AIR_METAL_TARGET_DEPS = iree_select({
+    "//loom/config/execute:air_metal_hal": ["//loom/binding/c/target/air:iree_hal"],
+    "//conditions:default": [],
+})
+
 _AMDGPU_TARGET_COPTS = iree_select({
     "//loom/config/execute:amdgpu_hal": [
         "-DLOOM_BENCHMARK_HAVE_AMDGPU=1",
@@ -82,6 +92,7 @@ _VM_TARGET_DEPS = iree_select({
 })
 
 _LOOM_BENCHMARK_TARGET_COPTS = (
+    _AIR_METAL_TARGET_COPTS +
     _AMDGPU_TARGET_COPTS +
     _SPIRV_VULKAN_TARGET_COPTS +
     _TASK_TARGET_COPTS +
@@ -90,6 +101,7 @@ _LOOM_BENCHMARK_TARGET_COPTS = (
 )
 
 _LOOM_BENCHMARK_TARGET_DEPS = (
+    _AIR_METAL_TARGET_DEPS +
     _AMDGPU_TARGET_DEPS +
     _SPIRV_VULKAN_TARGET_DEPS +
     _TASK_TARGET_DEPS +

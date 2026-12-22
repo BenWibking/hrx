@@ -1,0 +1,44 @@
+// RUN: emit source-low output=low control-flow=structured-low
+
+air.target<apple7> @target
+
+kernel.def target(@target) @collectives() {
+  %unit = index.constant 1 : index
+  %size = index.constant 64 : index
+  kernel.launch.config workgroups(%unit, %unit, %unit) workgroup_size(%size, %unit, %unit) : index
+} launch(%value: f32, %leaves: i1, %output: buffer) {
+  %x = kernel.workitem.id<x> : index
+  %base = index.constant 0 : offset
+  %view = buffer.view %output[%base] : buffer -> view<64xf32>
+  // The exit keeps its structure so that emission can order its collective.
+  func.exit %leaves : i1 {
+    %sum = kernel.subgroup.reduce<addf> %value : f32
+    view.store %sum, %view[%x] : f32, view<64xf32>
+    kernel.return
+  }
+  %prefix = kernel.subgroup.scan<addf> %value {direction = forward, mode = exclusive} : f32
+  view.store %prefix, %view[%x] : f32, view<64xf32>
+  kernel.return
+}
+// ----
+low.kernel.def target<air.core>(@target) abi_layout({signature = (f32, i1, buffer) -> ()}) workgroup_size(64, 1, 1) workgroup_count(1, 1, 1) @collectives(%value: reg<air.f32>, %leaves: reg<air.i1>) asm {
+  %output = resource<hal_binding> {index = 0, source_type = hal.buffer} : reg<air.device_ptr>
+  %13 = builtin.workitem_id.x
+  %x = zext.i32.i64 %13
+  low.func.exit %leaves : reg<air.i1> {
+    %sum = air.simd_sum.f32 %value
+    %16 = copy.i64 %x
+    %17 = const.i64 2
+    %18 = shl.i64 %16, %17
+    %19 = address.device %output, %18
+    store.device.f32 %19, %sum
+    return
+  }
+  %prefix = air.simd_prefix_exclusive_sum.f32 %value
+  %21 = copy.i64 %x
+  %22 = const.i64 2
+  %23 = shl.i64 %21, %22
+  %24 = address.device %output, %23
+  store.device.f32 %24, %prefix
+  return
+}
